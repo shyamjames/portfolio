@@ -1,8 +1,19 @@
-import type { Circle } from "./fluid";
+import type { Circle, Tide } from "./fluid";
 import type { Layout } from "./objects";
 
-/** Where the ink rests and where each object floats, for wide and tall screens. `intro` tells if there are words beside the name, and `line` is where the line beside the jobs comes down. */
-export function arrange(width: number, height: number, intro: boolean, line: number): { homes: Circle[]; layout: Layout } {
+interface Plan {
+  homes: Circle[];
+  /** Null where the pools already fill the bottom. */
+  tide: Omit<Tide, "time"> | null;
+  layout: Layout;
+}
+
+/**
+ * Where the ink rests and where each object floats, for wide and tall screens. `intro` tells if
+ * there are words beside the name, `line` is where the line beside the jobs comes down, and `free`
+ * is the height left under the button.
+ */
+export function arrange(width: number, height: number, intro: boolean, line: number, free: number): Plan {
   if (width / height <= 0.8) {
     const u = Math.min(width / 390, 1.9);
     return {
@@ -12,6 +23,7 @@ export function arrange(width: number, height: number, intro: boolean, line: num
         { x: width * 1.02, y: height * 0.92, radius: 74 * u },
         { x: width * 1.03, y: height * 0.13, radius: 62 * u },
       ],
+      tide: null,
       layout: {
         places: {
           monitor: { x: width * 0.66, y: height * 0.76, scale: 0.66 * u },
@@ -27,6 +39,8 @@ export function arrange(width: number, height: number, intro: boolean, line: num
   const u = Math.min(width / 1440, height / 860);
   // Phones on their side: keep the text clear.
   const short = height < 480;
+  // High enough to fill the bottom, low enough to stay off the button.
+  const tide = Math.min(height * 0.12, free * 0.6);
   return {
     homes: [
       { x: 0, y: height, radius: 190 * u },
@@ -42,13 +56,14 @@ export function arrange(width: number, height: number, intro: boolean, line: num
       { x: width * 1.01, y: height * 0.8, radius: 128 * u },
       { x: width * 0.9, y: height * 1.07, radius: 118 * u },
     ],
+    tide: intro ? { left: tide, right: tide * 1.5, waves: tide * 0.24 } : null,
     layout: {
       places: {
-        monitor: short ? { x: width * 0.925, y: height * 0.8, scale: 0.8 * u } : { x: width * 0.85, y: height * 0.785, scale: 1.02 * u },
+        monitor: short ? { x: width * 0.925, y: height * 0.8, scale: 0.8 * u } : { x: width * 0.85, y: height * (intro ? 0.715 : 0.785), scale: 1.02 * u },
         ctrl: { x: width * 0.075, y: height * 0.8, scale: 1.05 * u },
         c: { x: width * (intro ? 0.145 : 0.165), y: height * (intro ? 0.93 : 0.9), scale: 1.0 * u },
-        cursor: intro ? { x: width * 0.63, y: height * 0.75, scale: 0.9 * u } : { x: width * 0.052, y: height * 0.5, scale: 0.9 * u },
-        ...(short ? {} : { chip: { x: width * 0.705, y: height * 0.93, scale: 0.72 * u } }),
+        cursor: intro ? { x: width * 0.63, y: height * 0.68, scale: 0.9 * u } : { x: width * 0.052, y: height * 0.5, scale: 0.9 * u },
+        ...(short ? {} : { chip: { x: width * 0.705, y: height * (intro ? 0.8 : 0.93), scale: 0.72 * u } }),
       },
       cable: { x: width * 0.955, length: height * 0.3, scale: 1.0 * u },
     },

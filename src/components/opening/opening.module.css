@@ -373,13 +373,9 @@ button.button:focus-visible {
   }
 
   .line {
-    left: var(--edge);
+    left: calc(var(--edge) + var(--gutter));
     right: var(--edge);
     font-size: clamp(0.875rem, 4.4vw, 1.625rem);
-  }
-
-  .jobs {
-    left: calc(var(--edge) + var(--gutter));
   }
 
   /* No room beside the line, so the dates follow the titles. */
@@ -425,7 +421,7 @@ button.button:focus-visible {
 
 /* The narrowest phones: keep each title and its date on one line. */
 @media (max-width: 345px) {
-  .jobs {
+  .line {
     font-size: 0.8rem;
   }
 

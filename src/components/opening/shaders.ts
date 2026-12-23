@@ -30,10 +30,18 @@ float strokeDistance(vec2 p) {
 const homes = /* glsl */ `
 uniform vec3 uHomes[${MAX_HOMES}];
 uniform vec4 uNeck;        // x, top, length, width: where the line beside the jobs widens into its pool
+uniform vec4 uTide;        // height on the left, height on the right, height of the waves, time
+float tide(float x) {
+  float s = x / uRes.x;
+  float waves = 0.62 * sin(x * 0.0137 - uTide.w * 0.8) + 0.38 * sin(x * 0.0299 - uTide.w * 1.25 + 1.0);
+  return smoothstep(0.1, 0.26, s) * (mix(uTide.x, uTide.y, smoothstep(0.2, 0.75, s)) + uTide.z * waves);
+}
 float homeField(vec2 p) {
   float t = clamp((uNeck.y - p.y) / max(uNeck.z, 1.0), 0.0, 1.0);
   float w = uNeck.w * t * t;
   float f = w * w / ((p.x - uNeck.x) * (p.x - uNeck.x) + 1.0);
+  float depth = max(tide(p.x), 0.0) / max(p.y, 1.0);
+  f += depth * depth * depth * depth;
   for (int i = 0; i < ${MAX_HOMES}; i++) {
     vec2 d = p - uHomes[i].xy;
     f += uHomes[i].z * uHomes[i].z / (dot(d, d) + 1.0);

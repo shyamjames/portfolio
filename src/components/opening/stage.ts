@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { Fluid, type Circle, type Stroke } from "./fluid";
+import { Fluid, type Circle, type Stroke, type Tide } from "./fluid";
 import { paintInside } from "./inside";
 import { arrange } from "./layout";
 import { Objects, type Grip } from "./objects";
@@ -33,10 +33,11 @@ const LEVELS = [
 ];
 /** Seconds without input before the ink slows down and the page stops drawing. */
 const REST_AFTER = 14;
+/** The wave along the bottom keeps rolling for longer, with half the frames. */
+const WAVE_RESTS_AFTER = 120;
 
 export async function startStage(elements: StageElements): Promise<Stage | null> {
   const { stage, canvas, paper, side, letter, tap, signal } = elements;
-  const line = side.querySelector<HTMLElement>("p") ?? side;
   const fontOf = (e: HTMLElement) => {
     const s = getComputedStyle(e);
     return `${s.fontStyle} ${s.fontWeight} 40px ${s.fontFamily}`;
@@ -62,7 +63,7 @@ export async function startStage(elements: StageElements): Promise<Stage | null>
 
   const still = window.matchMedia("(prefers-reduced-motion: reduce)");
   const fluid = new Fluid(renderer);
-  const objects = new Objects(getComputedStyle(line).fontFamily);
+  const objects = new Objects(getComputedStyle(side).fontFamily);
   const thread = new Thread();
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, -1000, 1000);
   const prints = [paper, side].map((source) => {
@@ -75,6 +76,7 @@ export async function startStage(elements: StageElements): Promise<Stage | null>
   let ratio = 1;
   let level = 0;
   let homes: Circle[] = [];
+  let tide: ReturnType<typeof arrange>["tide"] = null;
   let full = false;
   let flood: (Circle & { t: number }) | null = null;
   let drain: (Circle & { t: number }) | null = null;
@@ -107,9 +109,18 @@ export async function startStage(elements: StageElements): Promise<Stage | null>
   const brush = () => Math.min(46, Math.max(26, width * 0.03));
   const diagonal = () => Math.hypot(width, height);
 
-  function movingHomes(): Circle[] {
+  function swollen() {
     const t = still.matches ? 1 : Math.min(1, age / 1.1);
-    const grown = 1 + 2.2 * Math.pow(t - 1, 3) + 1.2 * Math.pow(t - 1, 2);
+    return 1 + 2.2 * Math.pow(t - 1, 3) + 1.2 * Math.pow(t - 1, 2);
+  }
+
+  function movingTide(): Tide {
+    const grown = Math.max(0, swollen());
+    return { left: (tide?.left ?? 0) * grown, right: (tide?.right ?? 0) * grown, waves: (tide?.waves ?? 0) * grown, time };
+  }
+
+  function movingHomes(): Circle[] {
+    const grown = swollen();
     return homes.map((h, i) => ({
       x: h.x + Math.sin(time * 0.45 + i * 2.1) * h.radius * 0.13,
       y: h.y + Math.cos(time * 0.37 + i * 1.3) * h.radius * 0.13,
@@ -121,7 +132,11 @@ export async function startStage(elements: StageElements): Promise<Stage | null>
   function hangThread(box: DOMRect, dots: DOMRect[]) {
     if (!dots.length) return;
     const x = dots[0].left + dots[0].width / 2 - box.left;
-    const inked = (y: number) => homes.reduce((sum, h) => sum + (h.radius * h.radius) / ((x - h.x) ** 2 + (y - h.y) ** 2 + 1), 0) >= 1;
+    // The wave starts to rise here. This is the same ramp as in the shader.
+    const ramp = Math.min(1, Math.max(0, (x / width - 0.1) / 0.16));
+    const level = (tide?.left ?? 0) * ramp * ramp * (3 - 2 * ramp);
+    const inked = (y: number) =>
+      homes.reduce((sum, h) => sum + (h.radius * h.radius) / ((x - h.x) ** 2 + (y - h.y) ** 2 + 1), (level / Math.max(1, height - y)) ** 4) >= 1;
     let surface = height;
     while (surface > 0 && inked(surface)) surface -= 2;
     const stops = dots.map((dot) => dot.top + dot.height / 2 - box.top);
@@ -150,14 +165,16 @@ export async function startStage(elements: StageElements): Promise<Stage | null>
 
     const dots = [...paper.querySelectorAll("[data-dot]")].map((dot) => dot.getBoundingClientRect());
     const intro = paper.querySelector<HTMLElement>("[data-intro]")?.offsetWidth ?? 0;
-    const plan = arrange(width, height, intro > 0, dots.length ? dots[0].left + dots[0].width / 2 - box.left : width * 0.3);
+    const line = dots.length ? dots[0].left + dots[0].width / 2 - box.left : width * 0.3;
+    const plan = arrange(width, height, intro > 0, line, box.bottom - tap.getBoundingClientRect().bottom);
     homes = plan.homes;
+    tide = plan.tide;
     objects.place(plan.layout);
     pointer.x = pointer.lastX = width / 2;
     pointer.y = pointer.lastY = height / 2;
     fluid.resize(width, height, LEVELS[level].texel);
     hangThread(box, dots);
-    if (full || still.matches || time > 0) fluid.settle(movingHomes(), full);
+    if (full || still.matches || time > 0) fluid.settle(movingHomes(), movingTide(), full);
 
     for (const print of prints) {
       paintInside(print.canvas, stage, print.source, ratio);
@@ -241,14 +258,19 @@ export async function startStage(elements: StageElements): Promise<Stage | null>
   function tick(now: number) {
     frame = 0;
     if (gone || !onScreen || document.hidden || still.matches) return;
-    const elapsed = last ? (now - last) / 1000 : 1 / 60;
-    last = now;
-    watchSpeed(elapsed);
-    const dt = Math.min(elapsed, 1 / 30);
-
     const idle = (now - lastInput) / 1000;
     const busy = flood || drain || burst || demo || pointer.pouring || grip || thread.moving;
-    const target = idle > REST_AFTER && !busy ? 0 : 1;
+    const restAfter = tide && !full ? WAVE_RESTS_AFTER : REST_AFTER;
+    const sparing = idle > REST_AFTER && !busy;
+    if (sparing && last && now - last < 25) {
+      frame = requestAnimationFrame(tick);
+      return;
+    }
+    const elapsed = last ? (now - last) / 1000 : 1 / 60;
+    last = now;
+    if (!sparing) watchSpeed(elapsed);
+    const dt = Math.min(elapsed, 1 / 30);
+    const target = idle > restAfter && !busy ? 0 : 1;
     calm += (target - calm) * Math.min(1, dt * 0.9);
     time += dt * calm;
     age += dt;
@@ -271,7 +293,7 @@ export async function startStage(elements: StageElements): Promise<Stage | null>
       drain.radius = diagonal() * 1.12 * Math.pow(Math.max(0, 1 - drain.t), 1.5);
     }
     fluid.growNeck(thread.risen);
-    fluid.step(dt, { stroke, burst: source, homes: movingHomes(), flood, drain, full });
+    fluid.step(dt, { stroke, burst: source, homes: movingHomes(), tide: movingTide(), flood, drain, full });
     if (flood && flood.t >= 1) flood = null;
     if (drain && drain.t >= 1) drain = null;
     // The name only changes once the whole screen is covered, and changes back before it drains.
@@ -282,7 +304,7 @@ export async function startStage(elements: StageElements): Promise<Stage | null>
     draw();
 
     // Nothing left to see: stop until the next input.
-    if (calm < 0.004 && idle > REST_AFTER + 6 && !busy) {
+    if (calm < 0.004 && idle > restAfter + 6 && !busy) {
       last = 0;
       return;
     }
@@ -403,7 +425,7 @@ export async function startStage(elements: StageElements): Promise<Stage | null>
   const onVisible = () => !document.hidden && wake();
   const onMotionChange = () => {
     turned = full ? 1 : 0;
-    fluid.settle(movingHomes(), full);
+    fluid.settle(movingHomes(), movingTide(), full);
     if (still.matches) thread.settle();
     fluid.growNeck(thread.risen);
     draw();
@@ -431,7 +453,7 @@ export async function startStage(elements: StageElements): Promise<Stage | null>
       const y = box.top + box.height / 2 - bounds.top;
       if (still.matches) {
         turned = full ? 1 : 0;
-        fluid.settle(movingHomes(), full);
+        fluid.settle(movingHomes(), movingTide(), full);
         draw();
         return;
       }

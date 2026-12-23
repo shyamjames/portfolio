@@ -34,6 +34,14 @@ export interface Stroke {
   wet: number;
 }
 
+/** Ink along the bottom of the page: how high it stands on both sides, and its waves. */
+export interface Tide {
+  left: number;
+  right: number;
+  waves: number;
+  time: number;
+}
+
 export interface Circle {
   x: number;
   y: number;
@@ -44,6 +52,7 @@ export interface FluidInput {
   stroke: Stroke | null;
   burst: (Circle & { strength: number; seed: number }) | null;
   homes: Circle[];
+  tide: Tide;
   flood: Circle | null;
   drain: Circle | null;
   full: boolean;
@@ -85,6 +94,7 @@ export class Fluid {
   private triangle: THREE.Mesh<THREE.BufferGeometry, THREE.RawShaderMaterial>;
   private size = new THREE.Vector2(1, 1);
   private homes = Array.from({ length: MAX_HOMES }, () => new THREE.Vector3(-1e5, -1e5, 0));
+  private tide = { value: new THREE.Vector4() };
   private neck = { value: new THREE.Vector4(-1e5, 0, 1, 0) };
   private neckWidth = 0;
   private velocity!: Swap;
@@ -136,11 +146,11 @@ export class Fluid {
       project: pass(projectFragment, { uPressure: map(), uVelocity: map(), uTexel: this.grid, uCell: this.cell }),
       pour: pass(pourFragment, {
         uInk: map(), uVelocity: map(), uDt: number(), uStroke: this.stroke, uPourRadius: number(), uPourWet: number(),
-        uDrying: number(0.16), uSoft: this.soft, uHomes: homes, uNeck: this.neck,
+        uDrying: number(0.16), uSoft: this.soft, uHomes: homes, uNeck: this.neck, uTide: this.tide,
         uFlood: { value: new THREE.Vector3(0, 0, -1) }, uDrain: { value: new THREE.Vector3(0, 0, -1) },
       }),
-      tension: pass(tensionFragment, { uInk: map(), uTexel: this.inkTexel, uStep: number(1), uFull: number(), uHomes: homes, uNeck: this.neck }),
-      still: pass(stillFragment, { uFull: number(), uHomes: homes, uNeck: this.neck }),
+      tension: pass(tensionFragment, { uInk: map(), uTexel: this.inkTexel, uStep: number(1), uFull: number(), uHomes: homes, uNeck: this.neck, uTide: this.tide }),
+      still: pass(stillFragment, { uFull: number(), uHomes: homes, uNeck: this.neck, uTide: this.tide }),
       compose: pass(composeFragment, { uInk: map(), uPlain: map(), uTurned: map(), uInkSize: this.inkSize, uTurn: { value: new THREE.Vector3(0, 0, -10) },
         uThread: { value: new THREE.Vector3() }, uPluck: { value: new THREE.Vector4(1, 0, 0.5, 0) },
         uBeads: { value: Array.from({ length: MAX_BEADS }, () => new THREE.Vector2()) },
@@ -188,7 +198,8 @@ export class Fluid {
     this.neck.value.w = this.neckWidth * grown;
   }
 
-  private setHomes(homes: Circle[]) {
+  private setHomes(homes: Circle[], tide: Tide) {
+    this.tide.value.set(tide.left, tide.right, tide.waves, tide.time);
     this.homes.forEach((slot, i) => {
       const h = homes[i];
       if (h) slot.set(h.x, this.size.y - h.y, h.radius);
@@ -206,7 +217,7 @@ export class Fluid {
     const { velocity, swirl, curl, divergence, pressure, project, pour, tension } = this.passes;
     const height = this.size.y;
     const s = input.stroke;
-    this.setHomes(input.homes);
+    this.setHomes(input.homes, input.tide);
 
     if (s) this.stroke.value.set(s.x0, height - s.y0, s.x1, height - s.y1);
     velocity.uniforms.uVelocity.value = this.velocity.read.texture;
@@ -273,8 +284,8 @@ export class Fluid {
   }
 
   /** Jumps straight to the resting (or fully poured) picture. */
-  settle(homes: Circle[], full: boolean) {
-    this.setHomes(homes);
+  settle(homes: Circle[], tide: Tide, full: boolean) {
+    this.setHomes(homes, tide);
     this.passes.still.uniforms.uFull.value = full ? 1 : 0;
     this.draw("still", this.ink.write);
     this.ink.flip();

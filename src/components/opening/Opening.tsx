@@ -7,7 +7,11 @@ import { profile, projects } from "@/data/portfolio";
 import type { Stage } from "./stage";
 import styles from "./opening.module.css";
 
-const INK_LINE = "Arch Linux, by the way.";
+/** Under the ink, one for each job and set exactly like it. */
+const UNDERNEATH = [
+  { title: "Arch Linux,", place: "by the way." },
+  { title: "Also Arch Linux,", place: "by the way." },
+];
 const POUR = "Pour it all";
 const DRAIN = "Drain it";
 
@@ -149,12 +153,12 @@ export default function Opening() {
             <li key={job.place}>
               {/* The ink draws a line through these on its way up. */}
               <i data-dot="" aria-hidden="true" />
-              <span data-print="">{job.title}</span> <em data-print="">{job.place}</em>{" "}
-              <small data-print="" data-quiet="">{job.since} – now</small>
+              <span>{job.title}</span> <em>{job.place}</em>{" "}
+              <small data-quiet="">{job.since} – now</small>
             </li>
           ))}
         </ol>
-        <p className={styles.spoken}>Shyam tames {INK_LINE}</p>
+        <p className={styles.spoken}>Shyam tames {UNDERNEATH[0].title} {UNDERNEATH[0].place}</p>
         <Intro />
         <Looks button={POUR} hint />
       </div>
@@ -171,7 +175,14 @@ export default function Opening() {
             <span data-print="">AMES</span>
           </span>
         </div>
-        <p className={styles.line} data-print="" data-quiet="">{INK_LINE}</p>
+        {/* Any ink over the jobs shows this instead of them, not only a full pour. */}
+        <ol className={`${styles.line} ${styles.jobs}`} data-quiet="">
+          {UNDERNEATH.map(({ title, place }) => (
+            <li key={title}>
+              <span data-print="" data-always="">{title}</span> <em data-print="" data-always="">{place}</em>
+            </li>
+          ))}
+        </ol>
         <Intro />
         <Looks button={DRAIN} />
       </div>

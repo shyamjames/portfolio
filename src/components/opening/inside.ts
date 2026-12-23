@@ -92,8 +92,9 @@ function linesOf(element: HTMLElement) {
 }
 
 /**
- * Prints every `data-print` element in white, or in the colour its `--inked` names. With
- * `data-print="box"` the shape is white and the words in it black.
+ * Prints every `data-print` element of one side in white, or in the colour its `--inked` names.
+ * With `data-print="box"` the shape is white and the words in it black. `data-always` elements
+ * are printed for both sides.
  */
 export function paintInside(canvas: HTMLCanvasElement, stage: HTMLElement, side: HTMLElement, scale: number) {
   const bounds = stage.getBoundingClientRect();
@@ -110,7 +111,8 @@ export function paintInside(canvas: HTMLCanvasElement, stage: HTMLElement, side:
   });
   drawTraces(ctx, bounds.width, bounds.height, quiet);
 
-  for (const element of side.querySelectorAll<HTMLElement>("[data-print]")) {
+  for (const element of stage.querySelectorAll<HTMLElement>("[data-print]")) {
+    if (!side.contains(element) && element.dataset.always === undefined) continue;
     const style = getComputedStyle(element);
     ctx.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
     ctx.letterSpacing = style.letterSpacing === "normal" ? "0px" : style.letterSpacing;
