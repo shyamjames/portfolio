@@ -50,4 +50,8 @@ export function animate(element: Element, frame: Frame) {
   };
 }
 
+/** One step from `shown` towards `target`, with a little weight. Hurries at the end, before the page moves on. */
+export const follow = (shown: number, target: number, dt: number, rate: number) =>
+  shown + (target - shown) * (1 - Math.exp(-dt * (target >= 1 ? rate * 2.5 : rate)));
+
 export const prefersStill = () => window.matchMedia("(prefers-reduced-motion: reduce)");

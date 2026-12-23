@@ -59,7 +59,9 @@ export default function InkEdge({ kind }: { kind: "rise" | "drip" }) {
     const svg = svgRef.current!;
     const path = pathRef.current!;
     const motion = prefersStill();
-    const paint = (box: DOMRect, amount: number, time: number) => path.setAttribute("d", (kind === "rise" ? wave : drips)(box.width, box.height, amount, time));
+    const paint = (box: DOMRect, amount: number, time: number) => {
+      if (box.width && box.height) path.setAttribute("d", (kind === "rise" ? wave : drips)(box.width, box.height, amount, time));
+    };
 
     const resizer = new ResizeObserver(() => paint(svg.getBoundingClientRect(), motion.matches ? 0.7 : 0, 0));
     resizer.observe(svg);

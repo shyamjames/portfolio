@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { Fluid, type Circle, type Stroke, type Tide } from "./fluid";
 import { paintInside } from "./inside";
-import { arrange } from "./layout";
+import { arrange, type Home } from "./layout";
 import { Objects, type Grip } from "./objects";
 import { Thread } from "./thread";
 import type { Travel } from "./travel";
@@ -78,7 +78,7 @@ export async function startStage(elements: StageElements): Promise<Stage | null>
   let height = 0;
   let ratio = 1;
   let level = 0;
-  let homes: Circle[] = [];
+  let homes: Home[] = [];
   let tide: ReturnType<typeof arrange>["tide"] = null;
   let full = false;
   let flood: (Circle & { t: number }) | null = null;
@@ -125,9 +125,21 @@ export async function startStage(elements: StageElements): Promise<Stage | null>
     return { left: (tide?.left ?? 0) * grown, right: (tide?.right ?? 0) * grown, waves: (tide?.waves ?? 0) * grown, time };
   }
 
+  /** Where the pools are at this point of the scroll. */
+  function pools(): Circle[] {
+    const t = travel.eased;
+    return homes.map(({ x, y, radius, before }) => (before ? { x: before.x + (x - before.x) * t, y: before.y + (y - before.y) * t, radius } : { x, y, radius }));
+  }
+
+  /** The spot the pool on the left has moved away from, unless ink covers everything anyway. */
+  function leftBehind(): Circle | null {
+    const mover = homes.find((h) => h.before);
+    return mover?.before && travel.eased > 0 && !full && !flood ? { ...mover.before, radius: mover.radius } : null;
+  }
+
   function movingHomes(): Circle[] {
     const grown = swollen();
-    return homes.map((h, i) => ({
+    return pools().map((h, i) => ({
       x: h.x + Math.sin(time * 0.45 + i * 2.1) * h.radius * 0.13,
       y: h.y + Math.cos(time * 0.37 + i * 1.3) * h.radius * 0.13,
       radius: h.radius * grown * (1 + Math.sin(time * 0.6 + i * 1.9) * 0.06),
@@ -142,8 +154,9 @@ export async function startStage(elements: StageElements): Promise<Stage | null>
     // The wave starts to rise here. This is the same ramp as in the shader.
     const ramp = Math.min(1, Math.max(0, (x / width - 0.1) / 0.16));
     const level = (tide?.left ?? 0) * ramp * ramp * (3 - 2 * ramp);
+    const wet = pools();
     const inked = (y: number) =>
-      homes.reduce((sum, h) => sum + (h.radius * h.radius) / ((x - h.x) ** 2 + (y - h.y) ** 2 + 1), (level / Math.max(1, height - y)) ** 4) >= 1;
+      wet.reduce((sum, h) => sum + (h.radius * h.radius) / ((x - h.x) ** 2 + (y - h.y) ** 2 + 1), (level / Math.max(1, height - y)) ** 4) >= 1;
     let surface = height;
     while (surface > 0 && inked(surface)) surface -= 2;
     const room = surface - stops[stops.length - 1];
@@ -332,7 +345,7 @@ export async function startStage(elements: StageElements): Promise<Stage | null>
       drain.radius = diagonal() * 1.12 * Math.pow(Math.max(0, 1 - drain.t), 1.5);
     }
     fluid.growNeck(thread.risen);
-    fluid.step(dt, { stroke, burst: source, homes: movingHomes(), tide: movingTide(), flood, drain, full });
+    fluid.step(dt, { stroke, burst: source, homes: movingHomes(), tide: movingTide(), left: leftBehind(), flood, drain, full });
     if (flood && flood.t >= 1) flood = null;
     if (drain && drain.t >= 1) drain = null;
     // The name only changes once the whole screen is covered, and changes back before it drains.

@@ -1,13 +1,14 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type FocusEvent } from "react";
+import { played } from "./Hold";
 import { out, part, pop } from "./pen";
-import { animate, prefersStill } from "./ticker";
+import { animate, follow, prefersStill } from "./ticker";
 import styles from "./projects.module.css";
 
 const LINES = ["Explore", "my projects"];
 
-/** The heading arrives letter by letter as it is scrolled into view, then the command beside it runs. */
+/** Once the page stands still the heading arrives letter by letter, then the command beside it runs. */
 export default function Intro({ children }: { children: React.ReactNode }) {
   const sectionRef = useRef<HTMLDivElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -31,9 +32,7 @@ export default function Intro({ children }: { children: React.ReactNode }) {
     if (!motion.matches) paint(0);
     const stop = animate(sectionRef.current!, (dt) => {
       if (motion.matches) return paint(1);
-      const box = heading.getBoundingClientRect();
-      const target = Math.min(1, Math.max(0, (window.innerHeight * 0.98 - box.top) / (window.innerHeight * 0.62)));
-      shown += (target - shown) * (1 - Math.exp(-dt * 9));
+      shown = follow(shown, played(heading), dt, 11);
       paint(shown);
     });
     return () => {
@@ -44,8 +43,13 @@ export default function Intro({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
+  /** With the keyboard you can reach a link before the command has printed it. */
+  function print(event: FocusEvent) {
+    if (event.target.matches("[data-line] :focus-visible") && played(event.target) < 1) document.getElementById("projects")!.scrollIntoView();
+  }
+
   return (
-    <div ref={sectionRef} className={styles.intro}>
+    <div ref={sectionRef} className={styles.intro} onFocus={print}>
       <h2 ref={headingRef} className={styles.explore} aria-label={LINES.join(" ")}>
         {LINES.map((line) => (
           <span key={line} aria-hidden="true">

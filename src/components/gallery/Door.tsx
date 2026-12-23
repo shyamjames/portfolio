@@ -4,9 +4,15 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { INK, PAPER, liquid, lively, out, part, pop, rounded, type Drop } from "@/components/projects/pen";
-import { animate, prefersStill } from "@/components/projects/ticker";
+import { played } from "@/components/projects/Hold";
+import { animate, follow, prefersStill } from "@/components/projects/ticker";
+import { photos } from "@/data/gallery";
+import { getRoom } from "./downloads";
 import { drawPlayer } from "./player";
 import styles from "./door.module.css";
+
+/** The hole comes into view as a drop of ink, and opens once the page stands still. */
+const FIRST = 0.2;
 
 /** The hole in the page that leads to the gallery. */
 export default function Door() {
@@ -20,9 +26,10 @@ export default function Door() {
     const motion = prefersStill();
     let w = 0;
     let h = 0;
-    let shown = 0;
+    let shown = FIRST;
 
     const paint = (p: number, time: number) => {
+      if (!w || !h) return;
       ctx.clearRect(0, 0, w, h);
       const cx = w / 2;
       const cy = h / 2;
@@ -74,9 +81,7 @@ export default function Door() {
     resizer.observe(canvas);
     const stop = animate(canvas, (dt, time) => {
       if (motion.matches) return;
-      const box = canvas.getBoundingClientRect();
-      const target = Math.min(1, Math.max(0, (window.innerHeight - box.top) / (window.innerHeight * 0.75)));
-      shown += (target - shown) * (1 - Math.exp(-dt * 7));
+      shown = follow(shown, FIRST + (1 - FIRST) * played(canvas), dt, 8);
       paint(shown, time);
     });
     return () => {
@@ -84,6 +89,11 @@ export default function Door() {
       stop();
     };
   }, []);
+
+  /** Someone is about to come in, so the photos can set off already. */
+  function hurry() {
+    getRoom(photos.map(({ src }) => src)).catch(() => {});
+  }
 
   function enter(event: MouseEvent) {
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || prefersStill().matches) return;
@@ -95,11 +105,11 @@ export default function Door() {
   }
 
   return (
-    <section id="gallery" className={styles.door}>
+    <section className={styles.door}>
       <div className={styles.copy}>
         <h2>Step into my gallery</h2>
         <p>I take photos too. Walk around and find them.</p>
-        <Link href="/gallery" className={styles.enter} onClick={enter}>
+        <Link href="/gallery" className={styles.enter} onClick={enter} onPointerEnter={hurry} onPointerDown={hurry} onFocus={hurry}>
           Enter the gallery
         </Link>
       </div>

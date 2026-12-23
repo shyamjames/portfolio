@@ -1,4 +1,5 @@
 .gallery {
+  --glass: clamp(9.5rem, 40vmin, 15rem);
   position: fixed;
   inset: 0;
   overflow: hidden;
@@ -53,6 +54,33 @@
   font-weight: 700;
   cursor: pointer;
   pointer-events: auto;
+}
+
+.top > a {
+  margin-right: auto;
+}
+
+.top > .sound {
+  gap: 0.45rem;
+}
+
+.sound svg {
+  /* The labels sit a little low in their buttons, the icon doesn't. */
+  margin-top: -0.2rem;
+}
+
+@media (max-width: 40rem) {
+  .top {
+    gap: 0.5rem;
+  }
+
+  .top .roomy {
+    display: none;
+  }
+
+  .top > .sound {
+    padding-inline: 0.7rem;
+  }
 }
 
 .top > *:hover,
@@ -247,30 +275,58 @@
   padding-top: 0.6rem;
 }
 
+/* Leaving or a simple list stay possible while the room loads. */
+.gallery:not([data-closing]) .top {
+  z-index: 5;
+}
+
+.loading {
+  position: absolute;
+  z-index: 4;
+  top: 50%;
+  left: 50%;
+  width: var(--glass);
+  transform: translate(-50%, -50%);
+}
+
+.loading svg {
+  display: block;
+  width: 100%;
+}
+
+.loading text {
+  font-family: var(--font-display), sans-serif;
+  font-size: 50px;
+  text-anchor: middle;
+}
+
 /* The page arrives through a hole in the ink, and leaves the same way. */
 .ink {
   position: absolute;
   z-index: 3;
   top: 50%;
   left: 50%;
-  width: 10px;
-  height: 10px;
-  margin: -5px;
+  width: 0;
+  height: 0;
   border-radius: 50%;
   box-shadow: 0 0 0 200vmax var(--ink);
   pointer-events: none;
-  animation: open 900ms 250ms cubic-bezier(0.5, 0, 0.3, 1) both;
+}
+
+.ink[data-open] {
+  animation: open 900ms cubic-bezier(0.5, 0, 0.3, 1) both;
 }
 
 .ink[data-closing] {
   animation: close 400ms cubic-bezier(0.5, 0, 0.6, 1) both;
 }
 
+/* The full glass becomes the way in. */
 @keyframes open {
   from {
-    width: 0;
-    height: 0;
-    margin: 0;
+    width: calc(var(--glass) * 0.95);
+    height: calc(var(--glass) * 0.95);
+    margin: calc(var(--glass) * -0.475);
   }
 
   to {
@@ -303,7 +359,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .ink,
+  .ink[data-open],
   .ink[data-closing] {
     display: none;
   }

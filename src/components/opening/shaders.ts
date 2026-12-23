@@ -153,6 +153,7 @@ uniform sampler2D uInk, uVelocity;
 uniform float uDt, uPourRadius, uPourWet, uDrying, uSoft;
 uniform vec3 uFlood;       // x, y, radius (negative: off)
 uniform vec3 uDrain;       // x, y, radius (negative: off)
+uniform vec3 uLeft;        // the place a pool has moved away from: x, y, radius (negative: off)
 float wavy(vec2 d, float size) {
   float a = atan(d.y, d.x);
   return size * (0.55 * sin(a * 3.0 + 0.7) + 0.3 * sin(a * 7.0 + 2.1) + 0.15 * sin(a * 13.0));
@@ -170,6 +171,11 @@ void main() {
   float home = homeField(p);
   // The heart of each pool is always full, so it can refill after being pushed away.
   ink.x = max(ink.x, smoothstep(1.4, 1.7, home));
+  // Ink of a pool that moved goes with it. What somebody poured there stays until it dries.
+  if (uLeft.z >= 0.0) {
+    float around = smoothstep(uLeft.z * 2.0, uLeft.z * 1.5, length(p - uLeft.xy));
+    ink.x = max(0.0, ink.x - uDt * 5.0 * around * (1.0 - smoothstep(0.8, 1.0, home)) * (1.0 - smoothstep(0.0, 0.1, ink.y)));
+  }
 
   if (uFlood.z >= 0.0) {
     vec2 d = p - uFlood.xy;

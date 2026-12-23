@@ -59,7 +59,7 @@ export function hatch(ctx: CanvasRenderingContext2D, path: Path2D, area: Box, ga
   ctx.strokeStyle = color;
   ctx.lineWidth = weight;
   ctx.beginPath();
-  for (let d = -area.h; d < area.w; d += gap) {
+  for (let d = -area.h; d < area.w; d += Math.max(gap, 1)) {
     ctx.moveTo(area.x + d, area.y + area.h);
     ctx.lineTo(area.x + d + area.h, area.y);
   }

@@ -54,6 +54,8 @@ export interface FluidInput {
   stroke: Stroke | null;
   burst: (Circle & { strength: number; seed: number }) | null;
   homes: Circle[];
+  /** Where a pool was before it moved away. */
+  left: Circle | null;
   tide: Tide;
   flood: Circle | null;
   drain: Circle | null;
@@ -148,7 +150,7 @@ export class Fluid {
       project: pass(projectFragment, { uPressure: map(), uVelocity: map(), uTexel: this.grid, uCell: this.cell }),
       pour: pass(pourFragment, {
         uInk: map(), uVelocity: map(), uDt: number(), uStroke: this.stroke, uPourRadius: number(), uPourWet: number(),
-        uDrying: number(0.16), uSoft: this.soft, uHomes: homes, uNeck: this.neck, uTide: this.tide,
+        uDrying: number(0.16), uLeft: { value: new THREE.Vector3(0, 0, -1) }, uSoft: this.soft, uHomes: homes, uNeck: this.neck, uTide: this.tide,
         uFlood: { value: new THREE.Vector3(0, 0, -1) }, uDrain: { value: new THREE.Vector3(0, 0, -1) },
       }),
       tension: pass(tensionFragment, { uInk: map(), uTexel: this.inkTexel, uStep: number(1), uFull: number(), uHomes: homes, uNeck: this.neck, uTide: this.tide }),
@@ -271,6 +273,7 @@ export class Fluid {
     pour.uniforms.uPourWet.value = s ? s.wet : 0;
     this.setCircle(pour.uniforms.uFlood.value, input.flood);
     this.setCircle(pour.uniforms.uDrain.value, input.drain);
+    this.setCircle(pour.uniforms.uLeft.value, input.left);
     this.draw("pour", this.ink.write);
     this.ink.flip();
 
@@ -303,7 +306,7 @@ export class Fluid {
       const { x, y, width, height } = travel.reach[part];
       // The letters of the name are a little larger than their box.
       const pad = part === "name" ? width * 0.03 : 6;
-      uPart.value[i].set(x - pad, y - pad, x + width + pad, y + height + Math.min(pad, 12));
+      uPart.value[i].set(x - pad, y - Math.min(pad, 4), x + width + pad, y + height + Math.min(pad, 12));
       const move = travel.moveOf(part);
       uMove.value[i].set(move.x, move.y);
     });

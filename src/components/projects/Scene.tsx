@@ -5,18 +5,21 @@ import type { Draw } from "./pen";
 import { raise } from "./scenes/raise";
 import { setherd } from "./scenes/setherd";
 import { twinsink } from "./scenes/twinsink";
-import { animate, prefersStill } from "./ticker";
+import { animate, follow, prefersStill } from "./ticker";
 import styles from "./projects.module.css";
 
 /**
- * Each scene, the moment that explains it best when nothing may move, and how much of the
- * screen is left to uncover when it starts.
+ * Each scene, the moment that explains it best when nothing may move, and the moment it waits
+ * at until the page stands still, so it never arrives empty.
  */
-const SCENES: Record<string, { draw: Draw; still: number; early: number }> = {
-  raise: { draw: raise, still: 1, early: 0.35 },
-  setherd: { draw: setherd, still: 0.52, early: 0.75 },
-  twinsink: { draw: twinsink, still: 0.75, early: 0.35 },
+const SCENES: Record<string, { draw: Draw; still: number; first: number }> = {
+  raise: { draw: raise, still: 1, first: 0 },
+  setherd: { draw: setherd, still: 0.52, first: 0.18 },
+  twinsink: { draw: twinsink, still: 0.75, first: 0.12 },
 };
+
+/** The last bit of the way the finished picture stays, so a fast scroll doesn't run past it. */
+const PLAY = 0.9;
 
 /** Share of the free space a drawing fills. */
 const FILL = 0.84;
@@ -35,7 +38,7 @@ export default function Scene({ name, children }: { name: "raise" | "setherd" | 
     const canvas = canvasRef.current!;
     const art = artRef.current!;
     const ctx = canvas.getContext("2d")!;
-    const { draw, still, early } = SCENES[name];
+    const { draw, still, first } = SCENES[name];
     const motion = prefersStill();
     let size = { w: 0, h: 0 };
     let box = { x: 0, y: 0, w: 0, h: 0 };
@@ -46,13 +49,15 @@ export default function Scene({ name, children }: { name: "raise" | "setherd" | 
     let shift = 0;
 
     const paint = (p: number, time: number) => {
+      // Leaving the page shrinks everything to nothing for a moment. There is nothing to draw then.
+      if (!size.w || !size.h || !(box.w > 0) || !(box.h > 0)) return;
       ctx.clearRect(0, 0, size.w, size.h);
       ctx.save();
       draw(ctx, { ...box, y: box.y - shift }, p, time, size);
       ctx.restore();
     };
 
-    const follow = (by: number) => {
+    const slide = (by: number) => {
       if (by === shift) return;
       shift = by;
       copy.style.transform = by ? `translateY(${-by}px)` : "";
@@ -63,7 +68,7 @@ export default function Scene({ name, children }: { name: "raise" | "setherd" | 
       const inner = art.getBoundingClientRect();
       const end = Math.max(art.offsetTop + art.offsetHeight, copy.offsetTop + copy.offsetHeight);
       over = Math.max(0, end + parseFloat(getComputedStyle(panel).paddingBottom) - panel.clientHeight);
-      if (motion.matches) follow(0);
+      if (motion.matches) slide(0);
       const ratio = Math.min(window.devicePixelRatio || 1, 2);
       size = { w: outer.width, h: outer.height };
       const fill = inner.width > 600 ? FILL : 0.94;
@@ -76,7 +81,7 @@ export default function Scene({ name, children }: { name: "raise" | "setherd" | 
       canvas.width = Math.round(size.w * ratio);
       canvas.height = Math.round(size.h * ratio);
       ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-      paint(motion.matches ? still : Math.max(0, shown), 0);
+      paint(motion.matches ? still : Math.max(first, shown), 0);
     };
 
     const resizer = new ResizeObserver(measure);
@@ -87,12 +92,11 @@ export default function Scene({ name, children }: { name: "raise" | "setherd" | 
     const stop = animate(run, (dt, time) => {
       if (motion.matches) return;
       const bounds = run.getBoundingClientRect();
-      // Starts a little before the panel is in full view, so it never arrives empty.
-      const ahead = window.innerHeight * early;
-      follow(Math.min(over, Math.max(0, -bounds.top)));
-      const target = Math.min(1, Math.max(0, (ahead - bounds.top - over) / Math.max(1, bounds.height - over - window.innerHeight + ahead)));
+      slide(Math.min(over, Math.max(0, -bounds.top)));
+      const way = Math.max(1, (bounds.height - over - window.innerHeight) * PLAY);
+      const target = first + (1 - first) * Math.min(1, Math.max(0, (-bounds.top - over) / way));
       // Follow the scroll with a little weight, so wheel steps look smooth.
-      shown = shown < 0 ? target : shown + (target - shown) * (1 - Math.exp(-dt * 11));
+      shown = shown < 0 ? target : follow(shown, target, dt, 11);
       paint(shown, time);
     });
     return () => {

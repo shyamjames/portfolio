@@ -13,6 +13,9 @@ const UNDERNEATH = [
   { title: "Arch Linux,", place: "by the way." },
   { title: "Also Arch Linux,", place: "by the way." },
 ];
+/** Said above the name. Once everything is poured the name turns into a sentence of its own. */
+const HELLO = "Hiii, I am";
+const HELLO_POURED = "Plot twist:";
 const POUR = "Pour it all";
 const DRAIN = "Drain it";
 
@@ -166,7 +169,8 @@ export default function Opening() {
       <div ref={stageRef} className={styles.stage} data-side={side} data-webgl={webgl ? "on" : "off"}>
         <div ref={paperRef} className={styles.paper}>
           <h1 className={styles.name} data-part="name">
-            <span className={styles.spoken}>{profile.name}</span>
+            <span className={styles.spoken}>Hi, I am {profile.name}</span>
+            <span aria-hidden="true" className={styles.hello} data-print="">{HELLO}</span>
             <span aria-hidden="true" className={styles.first} data-print="">SHYAM</span>
             <span aria-hidden="true" className={styles.last}>
               <span ref={letterRef} className={styles.letter}>
@@ -194,6 +198,7 @@ export default function Opening() {
         {/* What the ink says once it covers everything. The canvas copies it from here. */}
         <div ref={sideRef} className={styles.inside} aria-hidden="true">
           <div className={styles.name} data-part="name">
+            <span className={styles.hello} data-print="">{HELLO_POURED}</span>
             <span className={styles.first} data-print="">SHYAM</span>
             <span className={styles.last}>
               <span className={styles.letter}>

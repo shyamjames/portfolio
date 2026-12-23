@@ -102,6 +102,16 @@ function smooth(geometry: THREE.BufferGeometry) {
 
 const box = (w: number, h: number, d: number, r: number) => smooth(new RoundedBoxGeometry(w, h, d, 4, r));
 
+/** A round part with soft edges, standing upright. */
+function drum(radius: number, height: number, soft = 3) {
+  const h = height / 2;
+  const rim = [0, 0.3, 0.7, 1].map((t) => [radius - soft + soft * Math.sin((t * Math.PI) / 2), h - soft + soft * Math.cos((t * Math.PI) / 2)]);
+  // Extra rings beside the edges keep the flat sides flat.
+  const top = [[0, h], [radius - soft - 1, h], ...rim, [radius, h - soft - 1]];
+  const points = [...top, ...top.map(([x, y]) => [x, -y]).reverse()].map(([x, y]) => new THREE.Vector2(x, y));
+  return smooth(new THREE.LatheGeometry(points.reverse(), 40));
+}
+
 function keycap(width: number) {
   const height = 52;
   const depth = 96;
@@ -132,6 +142,7 @@ export class Objects {
     this.key("c", "C", 98, new THREE.Euler(0.8, -0.16, -0.2));
     this.cursor();
     this.chip();
+    this.photoCamera();
     this.cable = new Cable(this);
   }
 
@@ -244,6 +255,32 @@ export class Objects {
     this.part(group, shared, box(132, 22, 132, 8), 0.24);
     this.part(group, shared, box(74, 6, 74, 3), 0.9).position.set(0, 12, 0);
     this.part(group, shared, box(13, 4, 13, 2), 0.95).position.set(-50, 11, -50);
+  }
+
+  private photoCamera() {
+    const body = this.body("camera", new THREE.Euler(0.26, 0.5, -0.12), 92);
+    const { group, shared } = body;
+    this.part(group, shared, box(164, 104, 50, 13), 1);
+    this.part(group, shared, box(167, 56, 54, 8), 0.22).position.set(0, -8, 0);
+    this.part(group, shared, box(56, 26, 40, 8), 0.95).position.set(0, 58, 0);
+    this.part(group, shared, box(34, 13, 8, 4), 0.08).position.set(0, 59, 19);
+    this.part(group, shared, drum(15, 13), 0.55).position.set(56, 56, 0);
+    this.part(group, shared, drum(10, 15), 0.9).position.set(-58, 57, 0);
+    this.part(group, shared, box(24, 14, 8, 4), 0.95).position.set(61, 34, 24);
+    const lens = new THREE.Group();
+    lens.rotation.x = Math.PI / 2;
+    lens.position.set(0, -6, 0);
+    group.add(lens);
+    this.part(lens, shared, drum(43, 28, 4), 0.95).position.set(0, 36, 0);
+    this.part(lens, shared, drum(37, 26, 4), 0.42).position.set(0, 56, 0);
+    this.part(lens, shared, drum(28, 6), 0.95).position.set(0, 69, 0);
+    this.part(lens, shared, drum(23, 6), 0.04).position.set(0, 72, 0);
+    const glint = new THREE.Mesh(this.track(new THREE.CircleGeometry(5.5, 20)), this.track(new THREE.ShaderMaterial({
+      vertexShader, fragmentShader: flatFragment,
+      uniforms: { uGrow: { value: 0 }, uColor: { value: new THREE.Color().setRGB(0.945, 0.937, 0.929) } },
+    })));
+    glint.position.set(-8, 3, 76.5);
+    group.add(glint);
   }
 
   /** `t` runs from 0 before the first scroll to 1 after it. */

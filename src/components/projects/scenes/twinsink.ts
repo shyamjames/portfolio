@@ -29,7 +29,8 @@ function route(from: Point, bend: Point, to: Point, step: number, down = false) 
     const angle = Math.atan2(b.y - a.y, b.x - a.x);
     while (carry < d) {
       points.push({ x: a.x + ((b.x - a.x) * carry) / d, y: a.y + ((b.y - a.y) * carry) / d, a: angle });
-      carry += step;
+      // Never less than a pixel, or this would go on forever at size zero.
+      carry += Math.max(step, 1);
     }
     carry -= d;
   }

@@ -4,6 +4,7 @@ import { LineSegments2 } from "three/addons/lines/LineSegments2.js";
 import { LineSegmentsGeometry } from "three/addons/lines/LineSegmentsGeometry.js";
 import type { Photo } from "@/data/gallery";
 import { INK, hatch, disc, rounded, shape } from "../projects/pen";
+import { download } from "./downloads";
 import { drawPlayer, type View } from "./player";
 import { BENCHES, EXIT, EYE_LEVEL, HALF_X, HALF_Z, HEIGHT, HOLES, PARTITIONS, PLINTH, SOLID, SPOTS, START, clear, collide, type Block, type Spot } from "./room";
 import { floorFragment, holeFragment, roomVertex, thingFragment, wallFragment } from "./shaders";
@@ -33,9 +34,13 @@ export interface Options {
   moved(): void;
   leave(): void;
   fail(): void;
+  /** The room is drawn and every photo hangs in it. */
+  loaded(): void;
 }
 
 export interface World {
+  /** The visitor can see the room from now on. */
+  open(): void;
   /** Joystick, each axis from -1 to 1, y pointing down. */
   stick(x: number, y: number): void;
   look(index: number | null): void;
@@ -141,22 +146,28 @@ export function startWorld(options: Options): World {
   // ---- Pictures
   const count = photos.length ? Math.min(photos.length, SPOTS.length) : SPOTS.length;
   const pictures: { spot: Spot; w: number; h: number; mesh: THREE.Mesh }[] = [];
-  const loader = new THREE.TextureLoader();
+  const arriving: Promise<void>[] = [];
   for (let i = 0; i < count; i++) {
     const spot = SPOTS[i];
     const photo = photos[i];
-    let texture: THREE.Texture;
-    let ratio: number;
-    if (photo) {
-      ratio = photo.width / photo.height;
-      texture = loader.load(photo.src, () => wake());
-    } else {
-      const drawing = blank(i, font);
-      ratio = drawing.width / drawing.height;
-      texture = new THREE.CanvasTexture(drawing);
-    }
-    texture.colorSpace = THREE.SRGBColorSpace;
-    texture.anisotropy = 8;
+    const drawing = photo ? null : blank(i, font);
+    const { width, height } = photo ?? drawing!;
+    const ratio = width / height;
+    const paper = new THREE.MeshBasicMaterial({ color: 0xe9e6e3 });
+    const hang = (image: HTMLImageElement | HTMLCanvasElement) => {
+      const texture = new THREE.Texture(image);
+      texture.colorSpace = THREE.SRGBColorSpace;
+      texture.anisotropy = 8;
+      texture.needsUpdate = true;
+      // Sent to the graphics card now, so nothing stutters when you first walk past it.
+      renderer.initTexture(texture);
+      paper.map = texture;
+      paper.color.set(0xffffff);
+      paper.needsUpdate = true;
+      wake();
+    };
+    if (drawing) hang(drawing);
+    else arriving.push(download(photo.src).image.then((image) => !signal.aborted && hang(image), console.error).then(() => {}));
     const w = Math.min(spot.w, spot.h * ratio);
     const h = w / ratio;
     const group = new THREE.Group();
@@ -165,7 +176,7 @@ export function startWorld(options: Options): World {
     outline(frame, group);
     const mat = new THREE.Mesh(new THREE.PlaneGeometry(w + 0.22, h + 0.22), new THREE.MeshBasicMaterial({ color: 0xf8f6f4 }));
     mat.position.z = 0.073;
-    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: texture }));
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), paper);
     mesh.position.z = 0.078;
     mesh.userData.index = i;
     group.add(mat, mesh);
@@ -215,6 +226,8 @@ export function startWorld(options: Options): World {
   let flip = 1;
   let view: View = "front";
   let drawn = "";
+  /** Until then the visitor waves. */
+  let greeted = Infinity;
 
   const sketch = (time: number) => {
     // Redrawn twelve times a second, like animation on paper.
@@ -226,7 +239,7 @@ export function startWorld(options: Options): World {
     pen.setTransform(1, 0, 0, 1, 0, 0);
     pen.clearRect(0, 0, card.width, card.height);
     pen.setTransform(SHARP, 0, 0, SHARP, (CARD.w / 2) * SHARP, CARD.feet * SHARP);
-    drawPlayer(pen, { view, step, stride, blink, time: frame / 12, wave: Math.max(0, Math.min(1, (2.6 - time) * 3)) });
+    drawPlayer(pen, { view, step, stride, blink, time: frame / 12, wave: Math.max(0, Math.min(1, (greeted - time) * 3)) });
     skin.needsUpdate = true;
   };
 
@@ -265,7 +278,7 @@ export function startWorld(options: Options): World {
   };
 
   const onKey = (event: KeyboardEvent) => {
-    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    if (event.ctrlKey || event.metaKey || event.altKey || greeted === Infinity) return;
     if (looking >= 0) {
       if (event.code === "ArrowRight" || event.code === "ArrowLeft") {
         event.preventDefault();
@@ -290,7 +303,7 @@ export function startWorld(options: Options): World {
   let drag: { id: number; x: number; y: number; far: number } | null = null;
   const ray = new THREE.Raycaster();
   const onDown = (event: PointerEvent) => {
-    if (drag) return;
+    if (drag || greeted === Infinity) return;
     drag = { id: event.pointerId, x: event.clientX, y: event.clientY, far: 0 };
     canvas.setPointerCapture(event.pointerId);
     wake();
@@ -530,7 +543,13 @@ export function startWorld(options: Options): World {
     renderer.dispose();
   });
 
+  Promise.all(arriving).then(() => !signal.aborted && options.loaded());
+
   return {
+    open() {
+      greeted = clock.value + 2.6;
+      wake();
+    },
     stick(x, y) {
       stick.x = x;
       stick.y = y;

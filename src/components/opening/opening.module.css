@@ -71,6 +71,17 @@
   transform: var(--name-move, none);
 }
 
+.hello {
+  position: absolute;
+  bottom: calc(100% + 0.3em);
+  left: 0.14em;
+  font-family: var(--font-italic), var(--font-text), sans-serif;
+  font-size: max(1.3rem, 0.25em);
+  font-style: italic;
+  font-weight: 500;
+  line-height: 0.8;
+}
+
 .first,
 .last {
   display: block;
@@ -500,7 +511,8 @@ button.button:focus-visible {
 @media (max-height: 27rem) and (min-aspect-ratio: 4 / 5) {
   .home {
     --size: 5rem;
-    --name-top: 3.75rem;
+    /* Leaves room for the greeting under the links. */
+    --name-top: 4.3rem;
     --line-top: calc(var(--name-top) + var(--size) * 1.42 + 0.6rem);
   }
 

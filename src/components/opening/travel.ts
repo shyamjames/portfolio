@@ -115,8 +115,8 @@ export class Travel {
     if (before < 0 || this.kind !== "side" || this.still.matches) {
       this.progress = this.target;
     } else {
-      // A little weight, so the steps of a mouse wheel look smooth.
-      const next = before + (this.target - before) * (1 - Math.exp(-dt * 10));
+      // A little weight, so the steps of a mouse wheel look smooth. The end hurries, before the page moves on.
+      const next = before + (this.target - before) * (1 - Math.exp(-dt * (this.target >= 1 ? 25 : 10)));
       this.progress = Math.abs(next - this.target) < 0.0008 ? this.target : next;
     }
     if (this.progress === before) return;

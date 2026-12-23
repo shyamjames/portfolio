@@ -1,8 +1,13 @@
 import type { Circle, Tide } from "./fluid";
 import type { Layout } from "./objects";
 
+/** A pool of ink. `before` is where it waits before the first scroll, if somewhere else. */
+export interface Home extends Circle {
+  before?: { x: number; y: number };
+}
+
 interface Plan {
-  homes: Circle[];
+  homes: Home[];
   /** Null where the pools already fill the bottom. */
   tide: Omit<Tide, "time"> | null;
   layout: Layout;
@@ -42,6 +47,7 @@ export function arrange(width: number, height: number, intro: boolean, line: num
   // High enough to fill the bottom, low enough to stay off the button.
   const tide = Math.min(height * 0.12, free * 0.6);
   // In narrow windows the row with the button reaches the chip until the name moves aside.
+  const roomy = intro && !short;
   const crowded = intro && tail > width * 0.705 - 64 * u;
   return {
     homes: [
@@ -57,6 +63,8 @@ export function arrange(width: number, height: number, intro: boolean, line: num
       { x: width * 1.01, y: height * 0.02, radius: 120 * u },
       { x: width * 1.01, y: height * 0.8, radius: 128 * u },
       { x: width * 0.9, y: height * 1.07, radius: 118 * u },
+      // Fills the left side until the name needs it.
+      ...(roomy ? [{ x: -290 * u, y: height * 0.33, radius: 104 * u, before: { x: -6 * u, y: height * 0.33 } }] : []),
     ],
     tide: intro ? { left: tide, right: tide * 1.5, waves: tide * 0.24 } : null,
     layout: {
@@ -65,6 +73,7 @@ export function arrange(width: number, height: number, intro: boolean, line: num
         ctrl: { x: width * 0.075, y: height * 0.8, scale: 1.05 * u },
         c: { x: width * (intro ? 0.145 : 0.165), y: height * (intro ? 0.93 : 0.9), scale: 1.0 * u },
         cursor: intro ? { x: width * 0.63, y: height * 0.68, scale: 0.9 * u, before: { x: width * 0.8, y: height * 0.47 } } : { x: width * 0.052, y: height * 0.5, scale: 0.9 * u },
+        ...(roomy && { camera: { x: -170 * u, y: height * 0.42, scale: 0.92 * u, before: { x: width * 0.125, y: height * 0.42 } } }),
         ...(short ? {} : { chip: { x: width * 0.705, y: height * (intro ? 0.8 : 0.93), scale: 0.72 * u, ...(crowded && { before: { x: width * 0.715, y: height * 0.8 + 46 * u } }) } }),
       },
       cable: { x: width * 0.955, length: height * 0.3, scale: 1.0 * u },

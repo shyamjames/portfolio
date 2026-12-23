@@ -1,7 +1,39 @@
 .projects {
+  --intro-hold: 115svh;
   /* Where the text on the right starts. */
   --aside: min(40vw, 38rem);
   position: relative;
+}
+
+/* The page stops when the bottom of `.held` has come into view, for as long as `--travel`. */
+.hold {
+  --travel: 95svh;
+  /* What still shows below it. */
+  --under: 0px;
+  position: relative;
+}
+
+.hold[data-hold="projects"] {
+  --travel: var(--intro-hold);
+  --under: calc(var(--spill) * 0.5);
+  /* Above the first project, which waits underneath. */
+  z-index: 1;
+}
+
+.hold::after {
+  display: block;
+  height: var(--travel);
+  content: "";
+}
+
+.held {
+  position: sticky;
+  top: calc(100svh - var(--under) - var(--height));
+}
+
+.landing {
+  position: absolute;
+  bottom: calc(100svh - var(--under) + 3svh);
 }
 
 .dark,
@@ -19,18 +51,25 @@
 .light {
   --before: 100lvh;
   --after: 100lvh;
+  /* The scene starts when the drips have left as well. */
+  --drips: var(--spill);
   margin-block: calc(var(--before) * -1) calc(var(--after) * -1);
   background: var(--paper);
   color: var(--ink);
 }
 
+/* The first one also waits while the heading above plays. */
+.hold + .light {
+  --before: calc(100lvh + var(--intro-hold));
+}
+
 /* After the last scene, the gallery moves into the free space below the text. */
-.light:last-child {
+.light[data-next] {
   --after: max(0px, 50svh - 11rem);
 }
 
 /* Without the gallery the footer does, and its wave needs room. */
-.projects:has(+ footer) .light:last-child {
+.light[data-next="footer"] {
   --after: max(0px, 50svh - 11rem - var(--spill));
 }
 
@@ -173,7 +212,8 @@
   text-decoration-thickness: 4px;
 }
 
-.projects a:focus-visible {
+.dark a:focus-visible,
+.light a:focus-visible {
   outline: 3px solid currentColor;
   outline-offset: 4px;
   border-radius: 4px;
@@ -181,12 +221,12 @@
 
 .track {
   position: relative;
-  height: calc(380svh + var(--before, 0px) + var(--after, 0px));
+  height: calc(380svh + var(--before, 0px) + var(--drips, 0px) + var(--after, 0px));
 }
 
 .run {
   position: absolute;
-  top: var(--before, 0);
+  top: calc(var(--before, 0px) + var(--drips, 0px));
   bottom: var(--after, 0);
   width: 100%;
   pointer-events: none;
@@ -308,7 +348,7 @@
   }
 
   /* The text fills the height, so the wave stays below it. */
-  .projects:has(+ footer) .light:last-child {
+  .light[data-next="footer"] {
     padding-bottom: 2.5rem;
   }
 
@@ -337,11 +377,11 @@
   }
 
   /* Up to just below the waiting prompt. */
-  .light:last-child {
+  .light[data-next] {
     --after: 20svh;
   }
 
-  .projects:has(+ footer) .light:last-child {
+  .light[data-next="footer"] {
     --after: max(0px, 20svh - var(--spill));
   }
 
@@ -399,11 +439,21 @@
 
 /* Every scene becomes one still picture. */
 @media (prefers-reduced-motion: reduce) {
+  .hold[data-hold] {
+    --travel: 0px;
+  }
+
+  .held {
+    position: relative;
+    top: 0;
+  }
+
   .light,
-  .light:last-child,
-  .projects:has(+ footer) .light:last-child {
+  .hold + .light,
+  .light[data-next] {
     --before: 0px;
     --after: 0px;
+    --drips: 0px;
   }
 
   /* Room for the drips from the section above. */

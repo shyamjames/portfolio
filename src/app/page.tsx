@@ -8,9 +8,7 @@ import { galleryOpen } from "@/data/gallery";
 export default function Home() {
   return (
     <main>
-      <Opening />
-      <Projects />
-      {galleryOpen && <Door />}
+      <Projects before={<Opening />} after={galleryOpen && <Door />} />
       <Footer />
       <InkCursor />
     </main>
