@@ -16,10 +16,6 @@ export default function Hero() {
               shyam@archlinux:~$ whoami
             </span>
           </div>
-          <div className="flex items-center gap-2 font-mono text-xs text-primary-theme neu-inset-sm px-3 py-1 rounded-full">
-            <span className="w-2 h-2 rounded-full bg-[#00A63D] animate-pulse"></span>
-            <span>available_for_work</span>
-          </div>
         </div>
 
         {/* Main Content */}
@@ -31,7 +27,7 @@ export default function Hero() {
             {profile.name}
           </h1>
           <p className="font-mono text-sm sm:text-base text-muted leading-relaxed">
-            {profile.role}
+            {profile.jobs.map((job) => `${job.title}, ${job.place}`).join(" · ")}
           </p>
         </div>
 
@@ -42,9 +38,7 @@ export default function Hero() {
           </p>
           <p className="text-sm md:text-base text-main leading-relaxed">
             I build software that fixes an actual daily annoyance for actual people —
-            a device-sync tool that survives a locked-down campus network, a platform a
-            university now uses to evaluate exam scripts, a freelance system that keeps a
-            logistics team&apos;s shipments straight.{" "}
+            like a platform a university now uses to evaluate exam scripts.{" "}
             <span className="font-bold text-primary-theme">
               I care less about the stack and more about whether the thing works when someone depends on it.
             </span>

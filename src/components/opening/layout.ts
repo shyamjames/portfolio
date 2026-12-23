@@ -1,0 +1,50 @@
+import type { Circle } from "./fluid";
+import type { Layout } from "./objects";
+
+/** Where the ink rests and where each object floats, for wide and tall screens. */
+export function arrange(width: number, height: number): { homes: Circle[]; layout: Layout } {
+  if (width / height <= 0.8) {
+    const u = Math.min(width / 390, 1.9);
+    return {
+      homes: [
+        { x: width * 0.02, y: height * 0.99, radius: 120 * u },
+        { x: width * 0.42, y: height * 1.06, radius: 96 * u },
+        { x: width * 1.02, y: height * 0.92, radius: 74 * u },
+        { x: width * 1.03, y: height * 0.13, radius: 62 * u },
+      ],
+      layout: {
+        places: {
+          monitor: { x: width * 0.66, y: height * 0.76, scale: 0.66 * u },
+          ctrl: { x: width * 0.2, y: height * 0.71, scale: 0.6 * u },
+          c: { x: width * 0.31, y: height * 0.83, scale: 0.58 * u },
+          cursor: { x: width * 0.87, y: height * 0.55, scale: 0.46 * u },
+          chip: { x: width * 0.52, y: height * 0.59, scale: 0.5 * u },
+        },
+        cable: null,
+      },
+    };
+  }
+  const u = Math.min(width / 1440, height / 860);
+  // Phones on their side: keep the text clear.
+  const short = height < 480;
+  return {
+    homes: [
+      { x: 0, y: height, radius: 190 * u },
+      { x: width * 0.15, y: height * 1.06, radius: 130 * u },
+      { x: width * 0.945, y: height * 0.17, radius: 112 * u },
+      { x: width * 1.01, y: height * 0.02, radius: 120 * u },
+      { x: width * 1.01, y: height * 0.8, radius: 128 * u },
+      { x: width * 0.9, y: height * 1.07, radius: 118 * u },
+    ],
+    layout: {
+      places: {
+        monitor: short ? { x: width * 0.925, y: height * 0.8, scale: 0.8 * u } : { x: width * 0.85, y: height * 0.785, scale: 1.02 * u },
+        ctrl: { x: width * 0.075, y: height * 0.8, scale: 1.05 * u },
+        c: { x: width * 0.165, y: height * 0.9, scale: 1.0 * u },
+        cursor: { x: width * 0.052, y: height * 0.5, scale: 0.9 * u },
+        ...(short ? {} : { chip: { x: width * 0.705, y: height * 0.93, scale: 0.72 * u } }),
+      },
+      cable: { x: width * 0.955, length: height * 0.3, scale: 1.0 * u },
+    },
+  };
+}

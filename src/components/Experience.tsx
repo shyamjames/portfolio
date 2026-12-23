@@ -35,9 +35,11 @@ export default function Experience() {
                   {e.period}
                 </span>
               </div>
-              <p className="text-sm text-main leading-relaxed mt-2">
-                {e.description}
-              </p>
+              {e.description && (
+                <p className="text-sm text-main leading-relaxed mt-2">
+                  {e.description}
+                </p>
+              )}
             </div>
           </ScrollReveal>
         ))}

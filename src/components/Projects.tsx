@@ -16,7 +16,7 @@ export default function Projects() {
           <div className="h-px bg-[var(--color-border)] flex-1 ml-2"></div>
         </div>
         <p className="font-mono text-xs md:text-sm text-muted mb-8">
-          Tested in the wild. Built to endure locked-down networks, institutional workflows, and real users.
+          Tested in the wild. Built to endure institutional workflows and real users.
         </p>
       </ScrollReveal>
 
@@ -31,15 +31,17 @@ export default function Projects() {
                   <span className="font-mono text-xs text-primary-theme neu-inset-sm px-2.5 py-0.5 rounded">
                     PROJECT_{String(idx + 1).padStart(2, "0")}
                   </span>
-                  <a
-                    href={p.link}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="w-8 h-8 rounded-lg neu-btn-secondary text-xs flex items-center justify-center hover:text-primary-theme"
-                    title="View Project"
-                  >
-                    ↗
-                  </a>
+                  {p.link && (
+                    <a
+                      href={p.link}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="w-8 h-8 rounded-lg neu-btn-secondary text-xs flex items-center justify-center hover:text-primary-theme"
+                      title="View Project"
+                    >
+                      ↗
+                    </a>
+                  )}
                 </div>
 
                 {/* Title */}

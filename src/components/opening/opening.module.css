@@ -1,0 +1,275 @@
+.stage {
+  --edge: clamp(1.25rem, 3.2vw, 3rem);
+  --size: max(5rem, min(20.5vw, (100svh - 17rem) / 1.85));
+  /* The name, jobs and button sit together in the height left under the links. */
+  --inset: max(var(--edge), (100% - var(--size) * 3.4) / 2);
+  --name-top: calc(4rem + (100svh - 15.25rem - var(--size) * 1.42) / 2);
+  --line-top: calc(var(--name-top) + var(--size) * 1.42 + 1rem);
+  position: relative;
+  isolation: isolate;
+  height: 100svh;
+  min-height: 22rem;
+  overflow: hidden;
+  background: var(--paper);
+  color: var(--ink);
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.stage[data-cursor="object"] {
+  cursor: grab;
+}
+
+.stage[data-cursor="holding"] {
+  cursor: grabbing;
+}
+
+.paper,
+.inside {
+  position: absolute;
+  inset: 0;
+}
+
+.inside {
+  visibility: hidden;
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.name {
+  position: absolute;
+  top: var(--name-top);
+  left: var(--inset);
+  right: var(--inset);
+  margin: 0;
+  font-family: var(--font-display), sans-serif;
+  font-size: var(--size);
+  font-weight: 400;
+  line-height: 0.71;
+  white-space: nowrap;
+}
+
+.first,
+.last {
+  display: block;
+}
+
+.last {
+  text-align: right;
+}
+
+/* J and T share one slot, so the rest of the name never moves. */
+.letter {
+  display: inline-grid;
+  justify-items: end;
+}
+
+.letter > span {
+  grid-area: 1 / 1;
+}
+
+.ghost {
+  visibility: hidden;
+}
+
+.line {
+  position: absolute;
+  top: var(--line-top);
+  left: calc(100% - var(--inset) - var(--size) * 2.52);
+  max-width: 25em;
+  margin: 0;
+  font-size: clamp(1.0625rem, 1.5vw, 1.375rem);
+  font-weight: 550;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+
+.line > span {
+  display: block;
+}
+
+/* A workplace moves to the next line as one piece, and only if it has to. */
+.line > span > span {
+  display: inline-block;
+}
+
+.line > span + span {
+  margin-top: 0.4em;
+}
+
+.canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+/* White in difference mode reads black on paper and white on ink. */
+.top,
+.controls {
+  position: absolute;
+  left: var(--edge);
+  right: var(--edge);
+  color: #fff;
+  mix-blend-mode: difference;
+}
+
+.top {
+  top: clamp(1rem, 2.6vw, 1.75rem);
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.top p {
+  margin: 0;
+}
+
+.top nav {
+  display: flex;
+  gap: clamp(1rem, 2vw, 1.75rem);
+  /* Leaves room for the hanging cable. */
+  margin-right: 4.5vw;
+}
+
+.top a {
+  padding-block: 0.6rem;
+  margin-block: -0.6rem;
+  text-underline-offset: 0.25em;
+  text-decoration-thickness: 2px;
+}
+
+.top a:hover {
+  text-decoration-line: underline;
+}
+
+.controls {
+  top: calc(var(--line-top) + 7.25rem);
+  left: calc(100% - var(--inset) - var(--size) * 2.52);
+  right: auto;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.controls button {
+  min-height: 3rem;
+  padding: 0.25rem 1.5rem 0;
+  border: 0;
+  border-radius: 999px;
+  background: #fff;
+  color: #000;
+  font: inherit;
+  font-size: 1.125rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 160ms ease-out;
+}
+
+.controls button:hover {
+  transform: scale(1.05);
+}
+
+.controls button:active {
+  transform: scale(0.96);
+}
+
+.stage a:focus-visible,
+.controls button:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 4px;
+  border-radius: 4px;
+}
+
+.controls button:focus-visible {
+  border-radius: 999px;
+}
+
+.hint {
+  margin: 0;
+}
+
+.touch {
+  display: none;
+}
+
+@media (hover: none) {
+  .mouse {
+    display: none;
+  }
+
+  .touch {
+    display: inline;
+  }
+}
+
+.stage[data-side="ink"] .hint {
+  visibility: hidden;
+}
+
+/* Without WebGL the button swaps the two sides. */
+.stage[data-webgl="off"] .canvas,
+.stage[data-webgl="off"] .hint {
+  display: none;
+}
+
+.stage[data-webgl="off"][data-side="ink"] .inside {
+  visibility: visible;
+}
+
+.spoken {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (max-aspect-ratio: 4 / 5) {
+  .stage {
+    --size: calc((100vw - var(--edge) * 2) / 3.85);
+    --name-top: 14svh;
+    --line-top: calc(var(--name-top) + var(--size) * 1.5);
+  }
+
+  .name {
+    left: var(--edge);
+    right: auto;
+    width: calc(var(--size) * 3.25);
+  }
+
+  .top nav {
+    margin-right: 0;
+  }
+
+  .jump {
+    display: none;
+  }
+
+  .line {
+    left: var(--edge);
+    right: var(--edge);
+    max-width: 19em;
+    font-size: clamp(1.0625rem, 4.4vw, 1.625rem);
+  }
+
+  .controls {
+    top: auto;
+    bottom: 1.5rem;
+    left: var(--edge);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hint {
+    display: none;
+  }
+
+  .controls button {
+    transition: none;
+  }
+}

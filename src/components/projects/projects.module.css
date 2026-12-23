@@ -1,0 +1,272 @@
+.projects {
+  --edge: clamp(1.25rem, 3.2vw, 3rem);
+  --spill: clamp(5rem, 13vw, 12rem);
+  position: relative;
+}
+
+.dark,
+.light {
+  position: relative;
+}
+
+.dark {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.light {
+  background: var(--paper);
+  color: var(--ink);
+}
+
+/* Room for the drips from the section above. */
+.dark + .light {
+  padding-top: var(--spill);
+}
+
+/* Sits just outside its dark section, over the neighbour. */
+.edge {
+  position: absolute;
+  z-index: 2;
+  left: 0;
+  width: 100%;
+  height: var(--spill);
+  color: var(--ink);
+  pointer-events: none;
+}
+
+.edge[data-kind="rise"] {
+  bottom: calc(100% - 1px);
+}
+
+.edge[data-kind="drip"] {
+  top: calc(100% - 1px);
+}
+
+.intro {
+  padding: clamp(3.5rem, 11svh, 6.5rem) var(--edge) clamp(3rem, 9svh, 5.5rem);
+}
+
+.explore {
+  margin: 0;
+  font-family: var(--font-display), sans-serif;
+  margin-bottom: clamp(1.5rem, 4svh, 2.5rem);
+  font-size: clamp(3rem, 7.4vw, 7.5rem);
+  font-weight: 400;
+  line-height: 0.82;
+}
+
+.explore > span {
+  display: block;
+  white-space: nowrap;
+}
+
+.explore [data-letter] {
+  display: inline-block;
+  transform-origin: 50% 80%;
+}
+
+.list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem clamp(1.5rem, 4vw, 3.5rem);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: clamp(1.125rem, 1.6vw, 1.4rem);
+  font-weight: 600;
+}
+
+.list a {
+  display: inline-block;
+  padding-block: 0.4rem;
+}
+
+.list a,
+.copy a {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.25em;
+}
+
+.list a:hover,
+.copy a:hover {
+  text-decoration-thickness: 4px;
+}
+
+.projects a:focus-visible {
+  outline: 3px solid currentColor;
+  outline-offset: 4px;
+  border-radius: 4px;
+}
+
+.track {
+  position: relative;
+  height: 380svh;
+}
+
+.panel {
+  position: sticky;
+  top: 0;
+  display: grid;
+  height: 100svh;
+  min-height: 22rem;
+  padding: clamp(1.5rem, 5svh, 3.5rem) var(--edge);
+  overflow: hidden;
+}
+
+.canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.copy {
+  position: relative;
+  z-index: 1;
+  align-self: center;
+  font-size: clamp(1.0625rem, 1.25vw, 1.1875rem);
+}
+
+.copy h3 {
+  margin: 0 0 0.12em;
+  font-family: var(--font-display), sans-serif;
+  font-size: clamp(3rem, 6.2vw, 6.25rem);
+  font-weight: 400;
+  line-height: 0.9;
+}
+
+.copy p {
+  max-width: 30em;
+  margin: 0 0 0.9em;
+  text-wrap: balance;
+}
+
+.copy .full {
+  font-size: 1.15em;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.copy .tech {
+  font-weight: 700;
+}
+
+.copy a {
+  display: inline-block;
+  padding-block: 0.5rem;
+  font-weight: 700;
+}
+
+.panel {
+  grid-template-columns: minmax(20rem, 34%) 1fr;
+  column-gap: 2rem;
+}
+
+[data-scene="setherd"] .panel {
+  grid-template-columns: 1fr minmax(20rem, 36%);
+}
+
+[data-scene="setherd"] .copy {
+  order: 2;
+}
+
+/* The sound runs the full width, so its text sits on top. */
+[data-scene="twinsink"] .panel {
+  grid-template: auto minmax(0, 1fr) / 1fr;
+}
+
+[data-scene="twinsink"] .copy {
+  display: grid;
+  grid-template-columns: auto minmax(0, 27em);
+  align-items: end;
+  column-gap: clamp(2rem, 6vw, 6rem);
+  padding-top: 1rem;
+}
+
+[data-scene="twinsink"] .copy > :not(h3) {
+  grid-column: 2;
+  justify-self: start;
+}
+
+[data-scene="twinsink"] .copy h3 {
+  grid-row: 1 / span 4;
+  align-self: start;
+}
+
+/* Phones on their side: text left, drawing right, for all three. */
+@media (max-height: 30rem) and (min-aspect-ratio: 1) {
+  [data-scene] .panel,
+  [data-scene="twinsink"] .panel {
+    grid-template: 1fr / minmax(17rem, 44%) 1fr;
+  }
+
+  [data-scene="setherd"] .panel {
+    grid-template: 1fr / 1fr minmax(17rem, 44%);
+  }
+
+  [data-scene="twinsink"] .copy {
+    display: block;
+    padding-top: 0;
+  }
+
+  .copy {
+    font-size: 1rem;
+  }
+
+  .copy h3 {
+    font-size: 2.75rem;
+  }
+
+  .copy p {
+    margin-bottom: 0.5em;
+    line-height: 1.35;
+  }
+}
+
+@media (max-width: 52rem) and (min-height: 30rem), (max-aspect-ratio: 1) {
+  .explore {
+    font-size: 12vw;
+  }
+
+  .panel,
+  [data-scene="setherd"] .panel,
+  [data-scene="twinsink"] .panel {
+    grid-template: auto minmax(0, 1fr) / 1fr;
+    row-gap: 0.5rem;
+    padding-top: 2rem;
+  }
+
+  .copy,
+  [data-scene="setherd"] .copy {
+    align-self: start;
+    order: 0;
+  }
+
+  [data-scene="twinsink"] .copy {
+    display: block;
+    padding-top: 0;
+  }
+
+  .copy h3 {
+    font-size: clamp(2.75rem, 14vw, 5.5rem);
+  }
+
+  .copy p {
+    margin-bottom: 0.5em;
+    line-height: 1.32;
+  }
+}
+
+/* Every scene becomes one still picture. */
+@media (prefers-reduced-motion: reduce) {
+  .track {
+    height: auto;
+  }
+
+  .panel {
+    position: relative;
+  }
+}

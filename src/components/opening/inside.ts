@@ -1,0 +1,123 @@
+// Paints what you see inside the ink. Text comes from the page's own markup, so CSS decides
+// the position and both sides always line up.
+
+const INK = "#060506";
+const PAPER = "#F1EFED";
+
+function random(seed: number) {
+  return () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+}
+
+/** Circuit traces: straight runs that turn at 45 degrees and end in a pad. */
+function drawTraces(ctx: CanvasRenderingContext2D, width: number, height: number, quiet: DOMRect[]) {
+  const pitch = 22;
+  const next = random(74);
+  const columns = Math.ceil(width / pitch);
+  const rows = Math.ceil(height / pitch);
+  const taken = new Set<string>();
+  for (const zone of quiet) {
+    for (let x = Math.floor(zone.left / pitch); x <= Math.ceil(zone.right / pitch); x++) {
+      for (let y = Math.floor(zone.top / pitch); y <= Math.ceil(zone.bottom / pitch); y++) taken.add(`${x},${y}`);
+    }
+  }
+  const directions = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]];
+  const count = Math.round((columns * rows) / 34);
+
+  ctx.lineWidth = 1.5;
+  ctx.lineJoin = "round";
+  for (let n = 0; n < count; n++) {
+    let x = Math.floor(next() * columns);
+    let y = Math.floor(next() * rows);
+    let heading = Math.floor(next() * 4) * 2;
+    if (taken.has(`${x},${y}`)) continue;
+    const points = [[x, y]];
+    const legs = 2 + Math.floor(next() * 4);
+    walk: for (let leg = 0; leg < legs; leg++) {
+      const steps = 2 + Math.floor(next() * (heading % 2 ? 3 : 9));
+      for (let s = 0; s < steps; s++) {
+        const nx = x + directions[heading][0];
+        const ny = y + directions[heading][1];
+        if (taken.has(`${nx},${ny}`)) break walk;
+        taken.add(`${x},${y}`);
+        x = nx;
+        y = ny;
+        points.push([x, y]);
+      }
+      heading = (heading + (next() < 0.5 ? 1 : 7)) % 8;
+    }
+    if (points.length < 4) continue;
+    taken.add(`${x},${y}`);
+    const bright = next() < 0.12;
+    ctx.strokeStyle = bright ? "#8a8886" : "#3b3939";
+    ctx.beginPath();
+    points.forEach(([px, py], i) => (i ? ctx.lineTo(px * pitch, py * pitch) : ctx.moveTo(px * pitch, py * pitch)));
+    ctx.stroke();
+    for (const [px, py] of [points[0], points[points.length - 1]]) {
+      ctx.beginPath();
+      ctx.arc(px * pitch, py * pitch, bright ? 4.5 : 3.5, 0, Math.PI * 2);
+      ctx.fillStyle = INK;
+      ctx.fill();
+      ctx.stroke();
+    }
+  }
+}
+
+/** Splits an element's text into the lines the browser laid out. */
+function linesOf(element: HTMLElement) {
+  const lines: { text: string; x: number; top: number; right: number }[] = [];
+  const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+  const range = document.createRange();
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    const text = node.textContent ?? "";
+    for (const word of text.matchAll(/\S+\s*/g)) {
+      range.setStart(node, word.index);
+      range.setEnd(node, word.index + word[0].trimEnd().length);
+      const box = range.getBoundingClientRect();
+      if (!box.width) continue;
+      const line = lines[lines.length - 1];
+      if (line && Math.abs(line.top - box.top) < 2) {
+        // The space between two elements belongs to neither of them.
+        if (box.left - line.right > 1 && !/\s$/.test(line.text)) line.text += " ";
+        line.text += word[0];
+        line.right = box.right;
+      } else {
+        lines.push({ text: word[0], x: box.left, top: box.top, right: box.right });
+      }
+    }
+  }
+  return lines;
+}
+
+export function paintInside(canvas: HTMLCanvasElement, stage: HTMLElement, side: HTMLElement, scale: number) {
+  const bounds = stage.getBoundingClientRect();
+  canvas.width = Math.round(bounds.width * scale);
+  canvas.height = Math.round(bounds.height * scale);
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return;
+  ctx.setTransform(scale, 0, 0, scale, 0, 0);
+  ctx.fillStyle = INK;
+  ctx.fillRect(0, 0, bounds.width, bounds.height);
+  const quiet = [...stage.querySelectorAll("[data-quiet]")].map((e) => {
+    const box = e.getBoundingClientRect();
+    return new DOMRect(box.x - bounds.x, box.y - bounds.y, box.width, box.height);
+  });
+  drawTraces(ctx, bounds.width, bounds.height, quiet);
+
+  for (const element of side.querySelectorAll<HTMLElement>("[data-print]")) {
+    const style = getComputedStyle(element);
+    ctx.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+    ctx.letterSpacing = style.letterSpacing === "normal" ? "0px" : style.letterSpacing;
+    ctx.textBaseline = "alphabetic";
+    for (const line of linesOf(element)) {
+      const text = line.text.trimEnd();
+      const metrics = ctx.measureText(text);
+      const x = line.x - bounds.left;
+      const y = line.top - bounds.top;
+      ctx.fillStyle = PAPER;
+      ctx.fillText(text, x, y + metrics.fontBoundingBoxAscent);
+    }
+  }
+}

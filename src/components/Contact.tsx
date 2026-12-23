@@ -21,10 +21,10 @@ export default function Contact() {
         <div className="neu-card p-6 md:p-10">
           <div className="max-w-2xl">
             <h3 className="font-display font-bold text-2xl sm:text-3xl text-main mb-3">
-              Got an ambitious problem to solve?
+              Say hello
             </h3>
             <p className="text-base text-main leading-relaxed mb-8">
-              Open to full-time engineering roles, technical collaboration, and select freelance projects where software has to actually hold up under real-world conditions.
+              I work at the Software Division of Rajagiri College of Social Sciences while finishing my MCA. If you want to talk about something I&apos;ve built, send me an email.
             </p>
 
             {/* Action Row */}
