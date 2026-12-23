@@ -4,6 +4,7 @@ import { paintInside } from "./inside";
 import { arrange } from "./layout";
 import { Objects, type Grip } from "./objects";
 import { Thread } from "./thread";
+import type { Travel } from "./travel";
 
 export interface StageElements {
   stage: HTMLElement;
@@ -16,6 +17,8 @@ export interface StageElements {
   letter: HTMLElement;
   /** The button the big pour starts from. */
   tap: HTMLElement;
+  /** Moves the name aside as the page scrolls. */
+  travel: Travel;
   /** Aborted when the page goes away before the ink is ready. */
   signal: AbortSignal;
 }
@@ -37,7 +40,7 @@ const REST_AFTER = 14;
 const WAVE_RESTS_AFTER = 120;
 
 export async function startStage(elements: StageElements): Promise<Stage | null> {
-  const { stage, canvas, paper, side, letter, tap, signal } = elements;
+  const { stage, canvas, paper, side, letter, tap, travel, signal } = elements;
   const fontOf = (e: HTMLElement) => {
     const s = getComputedStyle(e);
     return `${s.fontStyle} ${s.fontWeight} 40px ${s.fontFamily}`;
@@ -82,7 +85,9 @@ export async function startStage(elements: StageElements): Promise<Stage | null>
   let drain: (Circle & { t: number }) | null = null;
   /** 0: the ink shows the page. 1: it shows its own message. */
   let turned = 0;
+  /** Centre of the changing letter, and the dots beside the jobs, before the first scroll. */
   let turnFrom = { x: 0, y: 0 };
+  let dots = { x: 0, stops: [] as number[], radius: 0 };
   let burst: { x: number; y: number; t: number; seed: number } | null = null;
 
   let frame = 0;
@@ -96,6 +101,7 @@ export async function startStage(elements: StageElements): Promise<Stage | null>
   let slow = 0;
   let warmup = 40;
   let gone = false;
+  let ticking = false;
 
   const pointer = { x: 0, y: 0, lastX: 0, lastY: 0, vx: 0, vy: 0, inside: false, pouring: false };
   let touchStart: { x: number; y: number } | null = null;
@@ -129,9 +135,10 @@ export async function startStage(elements: StageElements): Promise<Stage | null>
   }
 
   /** Runs the line past the dots beside the jobs and down into the ink. */
-  function hangThread(box: DOMRect, dots: DOMRect[]) {
-    if (!dots.length) return;
-    const x = dots[0].left + dots[0].width / 2 - box.left;
+  function hangThread(afresh: boolean) {
+    const { stops, radius } = dots;
+    if (!stops.length) return;
+    const x = dots.x + travel.moveOf("jobs").x;
     // The wave starts to rise here. This is the same ramp as in the shader.
     const ramp = Math.min(1, Math.max(0, (x / width - 0.1) / 0.16));
     const level = (tide?.left ?? 0) * ramp * ramp * (3 - 2 * ramp);
@@ -139,14 +146,32 @@ export async function startStage(elements: StageElements): Promise<Stage | null>
       homes.reduce((sum, h) => sum + (h.radius * h.radius) / ((x - h.x) ** 2 + (y - h.y) ** 2 + 1), (level / Math.max(1, height - y)) ** 4) >= 1;
     let surface = height;
     while (surface > 0 && inked(surface)) surface -= 2;
-    const stops = dots.map((dot) => dot.top + dot.height / 2 - box.top);
     const room = surface - stops[stops.length - 1];
     const neck = Math.min(150, room * 0.7);
-    thread.place(x, stops, dots[0].width / 2, surface, surface - neck * 0.6);
+    if (afresh) thread.place(x, stops, radius, surface, surface - neck * 0.6);
+    else thread.move(x, surface, surface - neck * 0.6);
     fluid.setNeck(x, surface, neck, Math.min(14, room * 0.12));
     if (still.matches) thread.settle();
     else thread.update(0, time, age, pointer);
     fluid.growNeck(thread.risen);
+  }
+
+  /** The page has scrolled the name along: everything drawn here goes with it. */
+  function followTravel() {
+    hangThread(false);
+    objects.travel(travel.eased);
+    lastInput = performance.now();
+    if (still.matches) {
+      settleObjects();
+      fluid.settle(movingHomes(), movingTide(), full);
+    }
+    if (frame || ticking) return;
+    draw();
+    wake();
+  }
+
+  function settleObjects() {
+    for (let i = 0; i < 120; i++) objects.update(1 / 60, 0, 0, pointer);
   }
 
   function resize() {
@@ -163,21 +188,29 @@ export async function startStage(elements: StageElements): Promise<Stage | null>
     camera.bottom = -height / 2;
     camera.updateProjectionMatrix();
 
-    const dots = [...paper.querySelectorAll("[data-dot]")].map((dot) => dot.getBoundingClientRect());
+    // Everything is measured where it is before the first scroll.
+    travel.measure();
+    const marks = [...paper.querySelectorAll("[data-dot]")].map((dot) => dot.getBoundingClientRect());
+    dots = {
+      x: marks.length ? marks[0].left + marks[0].width / 2 - box.left : width * 0.3,
+      stops: marks.map((mark) => mark.top + mark.height / 2 - box.top),
+      radius: marks.length ? marks[0].width / 2 : 0,
+    };
     const intro = paper.querySelector<HTMLElement>("[data-intro]")?.offsetWidth ?? 0;
-    const line = dots.length ? dots[0].left + dots[0].width / 2 - box.left : width * 0.3;
-    const plan = arrange(width, height, intro > 0, line, box.bottom - tap.getBoundingClientRect().bottom);
+    const { x: rowX, width: rowWidth } = travel.start.controls;
+    const tail = rowX + rowWidth;
+    const plan = arrange(width, height, intro > 0, dots.x, tail, box.bottom - tap.getBoundingClientRect().bottom);
     homes = plan.homes;
     tide = plan.tide;
-    objects.place(plan.layout);
+    objects.place(plan.layout, travel.eased);
     pointer.x = pointer.lastX = width / 2;
     pointer.y = pointer.lastY = height / 2;
     fluid.resize(width, height, LEVELS[level].texel);
-    hangThread(box, dots);
+    hangThread(true);
     if (full || still.matches || time > 0) fluid.settle(movingHomes(), movingTide(), full);
 
     for (const print of prints) {
-      paintInside(print.canvas, stage, print.source, ratio);
+      paintInside(print.canvas, stage, print.source, ratio, travel.resting());
       print.texture.dispose();
       print.texture = new THREE.CanvasTexture(print.canvas);
       print.texture.generateMipmaps = false;
@@ -185,7 +218,8 @@ export async function startStage(elements: StageElements): Promise<Stage | null>
     }
     const mark = letter.getBoundingClientRect();
     turnFrom = { x: mark.left + mark.width / 2 - box.left, y: mark.top + mark.height / 2 - box.top };
-    if (still.matches) for (let i = 0; i < 120; i++) objects.update(1 / 60, 0, 0, pointer);
+    travel.show();
+    if (still.matches) settleObjects();
     draw();
     wake();
   }
@@ -195,7 +229,8 @@ export async function startStage(elements: StageElements): Promise<Stage | null>
     renderer.setRenderTarget(null);
     renderer.clear();
     const radius = turned > 0 ? diagonal() * Math.pow(turned, 1.8) : -10;
-    fluid.compose(prints[0].texture, prints[1].texture, { ...turnFrom, radius }, thread);
+    const name = travel.moveOf("name");
+    fluid.compose(prints[0].texture, prints[1].texture, { x: turnFrom.x + name.x, y: turnFrom.y + name.y, radius }, thread, travel);
     renderer.clearDepth();
     renderer.render(objects.scene, camera);
   }
@@ -258,6 +293,10 @@ export async function startStage(elements: StageElements): Promise<Stage | null>
   function tick(now: number) {
     frame = 0;
     if (gone || !onScreen || document.hidden || still.matches) return;
+    // First of all, so the words in the ink are never a frame behind the page.
+    ticking = true;
+    travel.step(now);
+    ticking = false;
     const idle = (now - lastInput) / 1000;
     const busy = flood || drain || burst || demo || pointer.pouring || grip || thread.moving;
     const restAfter = tide && !full ? WAVE_RESTS_AFTER : REST_AFTER;
@@ -433,6 +472,7 @@ export async function startStage(elements: StageElements): Promise<Stage | null>
   };
 
   resize();
+  travel.onMove = followTravel;
   resizer.observe(stage);
   watcher.observe(stage);
   document.addEventListener("visibilitychange", onVisible);
@@ -464,6 +504,7 @@ export async function startStage(elements: StageElements): Promise<Stage | null>
     },
     dispose() {
       gone = true;
+      travel.onMove = null;
       cancelAnimationFrame(frame);
       resizer.disconnect();
       watcher.disconnect();

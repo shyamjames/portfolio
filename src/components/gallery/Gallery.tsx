@@ -16,6 +16,7 @@ export default function Gallery() {
   const router = useRouter();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const knobRef = useRef<HTMLSpanElement>(null);
+  const captionRef = useRef<HTMLDivElement>(null);
   const world = useRef<World | null>(null);
   const [near, setNear] = useState<number | null>(null);
   const [looking, setLooking] = useState<number | null>(null);
@@ -33,6 +34,7 @@ export default function Gallery() {
         world.current = startWorld({
           canvas: canvasRef.current!,
           photos,
+          covered: () => (captionRef.current ? canvasRef.current!.clientHeight - captionRef.current.offsetTop : 0),
           still,
           signal: stop.signal,
           near: setNear,
@@ -106,10 +108,13 @@ export default function Gallery() {
           )}
 
           {looking !== null && (
-            <div className={styles.caption}>
-              <p aria-live="polite">
-                <strong>{titleOf(looking)}</strong> <span>{looking + 1} of {total}</span>
-              </p>
+            <div ref={captionRef} className={styles.caption}>
+              <div className={styles.words} aria-live="polite">
+                <p>
+                  <strong>{titleOf(looking)}</strong> <span>{looking + 1} of {total}</span>
+                </p>
+                {photos[looking]?.story && <p className={styles.story}>{photos[looking].story}</p>}
+              </div>
               <div>
                 <button type="button" onClick={() => world.current?.step(-1)}>Previous</button>
                 <button type="button" onClick={() => world.current?.step(1)}>Next</button>
@@ -127,7 +132,10 @@ export default function Gallery() {
               <figure key={photo.src}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={photo.src} width={photo.width} height={photo.height} alt={photo.alt} loading="lazy" />
-                <figcaption>{photo.title}</figcaption>
+                <figcaption>
+                  <strong>{photo.title}</strong>
+                  {photo.story && <p className={styles.story}>{photo.story}</p>}
+                </figcaption>
               </figure>
             ))
           ) : (

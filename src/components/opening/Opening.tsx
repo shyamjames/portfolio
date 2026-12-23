@@ -5,6 +5,7 @@ import Link from "next/link";
 import { galleryOpen } from "@/data/gallery";
 import { profile, projects } from "@/data/portfolio";
 import type { Stage } from "./stage";
+import { Travel } from "./travel";
 import styles from "./opening.module.css";
 
 /** Under the ink, one for each job and set exactly like it. */
@@ -55,7 +56,7 @@ function Intro({ real }: { real?: boolean }) {
 function Looks({ button, hint }: { button: string; hint?: boolean }) {
   return (
     <div aria-hidden="true">
-      <div className={styles.top}>
+      <div className={styles.top} data-part="top">
         <p data-print="" data-quiet="">{profile.location}</p>
         <div className={styles.links}>
           {links.map(({ label, href, wide }) => (
@@ -63,7 +64,7 @@ function Looks({ button, hint }: { button: string; hint?: boolean }) {
           ))}
         </div>
       </div>
-      <div className={styles.controls}>
+      <div className={styles.controls} data-part="controls">
         <span className={styles.button} data-print="box">{button}</span>
         {hint && (
           <p className={styles.hint} data-quiet="">
@@ -77,7 +78,9 @@ function Looks({ button, hint }: { button: string; hint?: boolean }) {
 }
 
 export default function Opening() {
-  const stageRef = useRef<HTMLElement>(null);
+  const homeRef = useRef<HTMLElement>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
+  const travelRef = useRef<Travel | null>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const paperRef = useRef<HTMLDivElement>(null);
   const sideRef = useRef<HTMLDivElement>(null);
@@ -94,6 +97,26 @@ export default function Opening() {
     const lost = () => setWebgl(false);
     canvas.addEventListener("webglcontextlost", lost);
 
+    const travel = new Travel(homeRef.current!, stageRef.current!);
+    travelRef.current = travel;
+    let request = 0;
+    const follow = (now: number) => {
+      travel.step(now);
+      request = travel.settled ? 0 : requestAnimationFrame(follow);
+    };
+    const wake = () => {
+      request ||= requestAnimationFrame(follow);
+    };
+    const measure = () => {
+      travel.measure();
+      travel.show();
+      wake();
+    };
+    const resizer = new ResizeObserver(measure);
+    resizer.observe(stageRef.current!);
+    document.fonts.ready.then(() => !abort.signal.aborted && measure());
+    window.addEventListener("scroll", wake, { passive: true });
+
     import("./stage")
       .then(({ startStage }) =>
         abort.signal.aborted
@@ -105,6 +128,7 @@ export default function Opening() {
               side: sideRef.current!,
               letter: letterRef.current!,
               tap: tapRef.current!,
+              travel,
               signal: abort.signal,
             }),
       )
@@ -121,6 +145,9 @@ export default function Opening() {
 
     return () => {
       abort.abort();
+      cancelAnimationFrame(request);
+      resizer.disconnect();
+      window.removeEventListener("scroll", wake);
       canvas.removeEventListener("webglcontextlost", lost);
       controller.current?.dispose();
       controller.current = null;
@@ -135,78 +162,80 @@ export default function Opening() {
   }
 
   return (
-    <section ref={stageRef} className={styles.stage} data-side={side} data-webgl={webgl ? "on" : "off"}>
-      <div ref={paperRef} className={styles.paper}>
-        <h1 className={styles.name}>
-          <span className={styles.spoken}>{profile.name}</span>
-          <span aria-hidden="true" className={styles.first} data-print="">SHYAM</span>
-          <span aria-hidden="true" className={styles.last}>
-            <span ref={letterRef} className={styles.letter}>
-              <span data-print="">J</span>
-              <span className={styles.ghost}>T</span>
+    <section ref={homeRef} className={styles.home} data-home="" onFocus={(event) => travelRef.current?.reveal(event.target)}>
+      <div ref={stageRef} className={styles.stage} data-side={side} data-webgl={webgl ? "on" : "off"}>
+        <div ref={paperRef} className={styles.paper}>
+          <h1 className={styles.name} data-part="name">
+            <span className={styles.spoken}>{profile.name}</span>
+            <span aria-hidden="true" className={styles.first} data-print="">SHYAM</span>
+            <span aria-hidden="true" className={styles.last}>
+              <span ref={letterRef} className={styles.letter}>
+                <span data-print="">J</span>
+                <span className={styles.ghost}>T</span>
+              </span>
+              <span data-print="">AMES</span>
             </span>
-            <span data-print="">AMES</span>
-          </span>
-        </h1>
-        <ol className={`${styles.line} ${styles.jobs}`} data-quiet="">
-          {profile.jobs.map((job) => (
-            <li key={job.place}>
-              {/* The ink draws a line through these on its way up. */}
-              <i data-dot="" aria-hidden="true" />
-              <span>{job.title}</span> <em>{job.place}</em>{" "}
-              <small data-quiet="">{job.since} – now</small>
-            </li>
-          ))}
-        </ol>
-        <p className={styles.spoken}>Shyam tames {UNDERNEATH[0].title} {UNDERNEATH[0].place}</p>
-        <Intro />
-        <Looks button={POUR} hint />
-      </div>
-
-      {/* What the ink says once it covers everything. The canvas copies it from here. */}
-      <div ref={sideRef} className={styles.inside} aria-hidden="true">
-        <div className={styles.name}>
-          <span className={styles.first} data-print="">SHYAM</span>
-          <span className={styles.last}>
-            <span className={styles.letter}>
-              <span className={styles.ghost}>J</span>
-              <span data-print="">T</span>
-            </span>
-            <span data-print="">AMES</span>
-          </span>
+          </h1>
+          <ol className={`${styles.line} ${styles.jobs}`} data-part="jobs" data-quiet="">
+            {profile.jobs.map((job) => (
+              <li key={job.place}>
+                {/* The ink draws a line through these on its way up. */}
+                <i data-dot="" aria-hidden="true" />
+                <span>{job.title}</span> <em>{job.place}</em>{" "}
+                <small data-quiet="">{job.since} – now</small>
+              </li>
+            ))}
+          </ol>
+          <p className={styles.spoken}>Shyam tames {UNDERNEATH[0].title} {UNDERNEATH[0].place}</p>
+          <Intro />
+          <Looks button={POUR} hint />
         </div>
-        {/* Any ink over the jobs shows this instead of them, not only a full pour. */}
-        <ol className={`${styles.line} ${styles.jobs}`} data-quiet="">
-          {UNDERNEATH.map(({ title, place }) => (
-            <li key={title}>
-              <span data-print="" data-always="">{title}</span> <em data-print="" data-always="">{place}</em>
-            </li>
-          ))}
-        </ol>
-        <Intro />
-        <Looks button={DRAIN} />
-      </div>
 
-      <canvas ref={canvasRef} className={styles.canvas} aria-hidden="true" />
+        {/* What the ink says once it covers everything. The canvas copies it from here. */}
+        <div ref={sideRef} className={styles.inside} aria-hidden="true">
+          <div className={styles.name} data-part="name">
+            <span className={styles.first} data-print="">SHYAM</span>
+            <span className={styles.last}>
+              <span className={styles.letter}>
+                <span className={styles.ghost}>J</span>
+                <span data-print="">T</span>
+              </span>
+              <span data-print="">AMES</span>
+            </span>
+          </div>
+          {/* Any ink over the jobs shows this instead of them, not only a full pour. */}
+          <ol className={`${styles.line} ${styles.jobs}`} data-part="jobs" data-quiet="">
+            {UNDERNEATH.map(({ title, place }) => (
+              <li key={title}>
+                <span data-print="" data-always="">{title}</span> <em data-print="" data-always="">{place}</em>
+              </li>
+            ))}
+          </ol>
+          <Intro />
+          <Looks button={DRAIN} />
+        </div>
 
-      {/* What you can press. It is see-through: the page and the ink each draw their own copy. */}
-      <header className={styles.top}>
-        <p className={styles.spoken}>{profile.location}</p>
-        <nav aria-label="Main" data-quiet="">
-          {links.map(({ label, href, wide }) =>
-            href.startsWith("/") ? (
-              <Link key={href} href={href} className={wide ? styles.jump : undefined}>{label}</Link>
-            ) : (
-              <a key={href} href={href} className={wide ? styles.jump : undefined}>{label}</a>
-            ),
-          )}
-        </nav>
-      </header>
-      <Intro real />
-      <div className={styles.controls} data-quiet="">
-        <button ref={tapRef} type="button" className={styles.button} onClick={toggle}>
-          {side === "paper" ? POUR : DRAIN}
-        </button>
+        <canvas ref={canvasRef} className={styles.canvas} aria-hidden="true" />
+
+        {/* What you can press. It is see-through: the page and the ink each draw their own copy. */}
+        <header className={styles.top} data-part="top">
+          <p className={styles.spoken}>{profile.location}</p>
+          <nav aria-label="Main" data-quiet="">
+            {links.map(({ label, href, wide }) =>
+              href.startsWith("/") ? (
+                <Link key={href} href={href} className={wide ? styles.jump : undefined}>{label}</Link>
+              ) : (
+                <a key={href} href={href} className={wide ? styles.jump : undefined}>{label}</a>
+              ),
+            )}
+          </nav>
+        </header>
+        <Intro real />
+        <div className={styles.controls} data-part="controls" data-quiet="">
+          <button ref={tapRef} type="button" className={styles.button} onClick={toggle}>
+            {side === "paper" ? POUR : DRAIN}
+          </button>
+        </div>
       </div>
     </section>
   );

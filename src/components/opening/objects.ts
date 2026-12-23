@@ -81,6 +81,8 @@ export interface Place {
   x: number;
   y: number;
   scale: number;
+  /** Where it waits before the first scroll, if somewhere else. */
+  before?: { x: number; y: number };
 }
 
 export interface Layout {
@@ -118,6 +120,7 @@ export class Objects {
   readonly bodies: Body[] = [];
   private garbage: { dispose(): void }[] = [];
   private cable!: Cable;
+  private places: Layout["places"] = {};
   private eyes: THREE.Object3D[] = [];
   private gaze = new THREE.Vector2();
   private blink = 0;
@@ -243,21 +246,33 @@ export class Objects {
     this.part(group, shared, box(13, 4, 13, 2), 0.95).position.set(-50, 11, -50);
   }
 
-  place(layout: Layout) {
+  /** `t` runs from 0 before the first scroll to 1 after it. */
+  place(layout: Layout, t: number) {
+    this.places = layout.places;
+    this.travel(t);
     for (const body of this.bodies) {
       const place = layout.places[body.name];
       body.group.visible = !!place;
       if (!place) continue;
-      body.homeX = place.x;
-      body.homeY = place.y;
       body.scale = place.scale;
-      body.x = place.x;
-      body.y = place.y;
+      body.x = body.homeX;
+      body.y = body.homeY;
       body.vx = body.vy = 0;
       body.tilt.set(0, 0, 0);
       body.spin.set(0, 0, 0);
     }
     this.cable.place(layout.cable);
+  }
+
+  /** Sends everything to where it belongs at this point of the scroll. */
+  travel(t: number) {
+    for (const body of this.bodies) {
+      const place = this.places[body.name];
+      if (!place) continue;
+      const { x, y } = place.before ?? place;
+      body.homeX = x + (place.x - x) * t;
+      body.homeY = y + (place.y - y) * t;
+    }
   }
 
   /** The moving liquid carries anything close to it. */

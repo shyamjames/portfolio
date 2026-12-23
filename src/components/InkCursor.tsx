@@ -6,7 +6,7 @@ import { liquid } from "@/components/projects/pen";
 const SIZE = 300;
 /** The paper colour. Blended by difference it is true black on paper, and inverts whatever it covers. */
 const TINT = "#F1EFED";
-/** The home screen has its own ink, so the drop waits until the page has moved this far. */
+/** The home screen has its own ink, so the drop waits until this much of it has scrolled away. */
 const APPEARS_AT = 60;
 /** How far a drop may fall behind the one before it. */
 const LEASH = 56;
@@ -30,7 +30,9 @@ export default function InkCursor() {
     const to = { x: 0, y: 0 };
     let seen = false;
     let inside = false;
-    let scrolled = window.scrollY > APPEARS_AT;
+    const home = document.querySelector("[data-home]");
+    const past = () => (home ? home.getBoundingClientRect().bottom < window.innerHeight - APPEARS_AT : window.scrollY > APPEARS_AT);
+    let scrolled = past();
     let size = 0;
     let wish = 1;
     let request = 0;
@@ -92,7 +94,7 @@ export default function InkCursor() {
       wake();
     };
     const onScroll = () => {
-      scrolled = window.scrollY > APPEARS_AT;
+      scrolled = past();
       if (seen) wake();
     };
     window.addEventListener("pointermove", onMove, { passive: true });

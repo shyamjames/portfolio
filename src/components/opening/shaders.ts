@@ -2,6 +2,7 @@
 
 export const MAX_HOMES = 8;
 export const MAX_BEADS = 4;
+export const MAX_PARTS = 4;
 
 export const quadVertex = /* glsl */ `
 in vec3 position;
@@ -219,6 +220,9 @@ void main() {
  */
 export const composeFragment = head + /* glsl */ `
 uniform sampler2D uInk, uPlain, uTurned;
+uniform vec4 uPart[${MAX_PARTS}]; // where a moving part was painted: left, top, right, bottom, y pointing down
+uniform vec2 uMove[${MAX_PARTS}]; // and how far it has moved since
+uniform vec4 uUncover;     // 1 for downwards, first pixel that shows, softness, strength
 uniform vec2 uInkSize;
 uniform vec3 uTurn;        // x, y, radius
 uniform vec3 uThread;      // x, upper end, half width (0: none)
@@ -242,6 +246,19 @@ float threadDistance(vec2 p) {
   }
   return d;
 }
+/** The print holds a layer in each colour, so parts can move on their own. */
+float light(sampler2D print, vec2 p, int layer) {
+  return textureLod(print, vec2(p.x, uRes.y - p.y) / uRes, 0.0)[layer];
+}
+float words(sampler2D print, vec2 p) {
+  float v = light(print, p, 0);
+  for (int i = 0; i < ${MAX_PARTS}; i++) {
+    vec2 q = p - uMove[i];
+    if (q.x > uPart[i].x && q.y > uPart[i].y && q.x < uPart[i].z && q.y < uPart[i].w) v = max(v, light(print, q, 1));
+  }
+  float shown = uUncover.w * clamp((mix(p.x, p.y, uUncover.x) - uUncover.y) / uUncover.z, 0.0, 1.0);
+  return max(v, light(print, p, 2) * shown);
+}
 float smoothInk(vec2 uv) {
   vec2 st = uv * uInkSize - 0.5;
   vec2 i = floor(st), f = st - i;
@@ -261,5 +278,12 @@ void main() {
   float turned = smoothstep(1.0, -1.0, length(vUv * uRes - uTurn.xy) - uTurn.z);
   float line = 0.0;
   if (uThread.z > 0.0) line = clamp(0.5 - threadDistance(vUv * uRes) / (dFdx(vUv.x) * uRes.x), 0.0, 1.0) * (1.0 - a);
-  outColor = vec4(mix(texture(uPlain, vUv).rgb, texture(uTurned, vUv).rgb, turned) * a + vec3(0.0235, 0.0196, 0.0235) * line, a + line);
+  vec2 p = vec2(vUv.x, 1.0 - vUv.y) * uRes;
+  float v = 0.0;
+  if (a > 0.0) {
+    if (turned < 1.0) v = words(uPlain, p) * (1.0 - turned);
+    if (turned > 0.0) v += words(uTurned, p) * turned;
+  }
+  vec3 black = vec3(0.0235, 0.0196, 0.0235);
+  outColor = vec4(mix(black, vec3(0.9451, 0.9373, 0.9294), v) * a + black * line, a + line);
 }`;

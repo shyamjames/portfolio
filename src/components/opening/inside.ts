@@ -1,8 +1,18 @@
 // Paints what you see inside the ink. Text comes from the page's own markup, so CSS decides
-// the position and both sides always line up.
+// the position and both sides always line up. It is all grey, so each colour channel holds a layer
+// of its own: red what stands still, green what moves with the scroll, blue the words about me.
 
-const INK = "#060506";
-const PAPER = "#F1EFED";
+import type { Box } from "./travel";
+
+type Layer = 0 | 1 | 2;
+const DARK = 0x06;
+const LIGHT = 0xf1;
+
+/** A grey, as light in its layer: 0 is ink, 1 is paper. */
+const shade = (layer: Layer, amount: number) => `rgb(${[0, 1, 2].map((i) => (i === layer ? Math.round(amount * 255) : 0)).join(" ")})`;
+
+/** How light a hex colour is between ink and paper. */
+const lightness = (hex: string) => (parseInt(hex.slice(1, 3), 16) - DARK) / (LIGHT - DARK);
 
 function random(seed: number) {
   return () => {
@@ -12,15 +22,15 @@ function random(seed: number) {
 }
 
 /** Circuit traces: straight runs that turn at 45 degrees and end in a pad. */
-function drawTraces(ctx: CanvasRenderingContext2D, width: number, height: number, quiet: DOMRect[]) {
+function drawTraces(ctx: CanvasRenderingContext2D, width: number, height: number, quiet: Box[]) {
   const pitch = 22;
   const next = random(74);
   const columns = Math.ceil(width / pitch);
   const rows = Math.ceil(height / pitch);
   const taken = new Set<string>();
   for (const zone of quiet) {
-    for (let x = Math.floor(zone.left / pitch); x <= Math.ceil(zone.right / pitch); x++) {
-      for (let y = Math.floor(zone.top / pitch); y <= Math.ceil(zone.bottom / pitch); y++) taken.add(`${x},${y}`);
+    for (let x = Math.floor(zone.x / pitch); x <= Math.ceil((zone.x + zone.width) / pitch); x++) {
+      for (let y = Math.floor(zone.y / pitch); y <= Math.ceil((zone.y + zone.height) / pitch); y++) taken.add(`${x},${y}`);
     }
   }
   const directions = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]];
@@ -51,14 +61,14 @@ function drawTraces(ctx: CanvasRenderingContext2D, width: number, height: number
     if (points.length < 4) continue;
     taken.add(`${x},${y}`);
     const bright = next() < 0.12;
-    ctx.strokeStyle = bright ? "#8a8886" : "#3b3939";
+    ctx.strokeStyle = shade(0, lightness(bright ? "#8a8886" : "#3b3939"));
     ctx.beginPath();
     points.forEach(([px, py], i) => (i ? ctx.lineTo(px * pitch, py * pitch) : ctx.moveTo(px * pitch, py * pitch)));
     ctx.stroke();
     for (const [px, py] of [points[0], points[points.length - 1]]) {
       ctx.beginPath();
       ctx.arc(px * pitch, py * pitch, bright ? 4.5 : 3.5, 0, Math.PI * 2);
-      ctx.fillStyle = INK;
+      ctx.fillStyle = "#000";
       ctx.fill();
       ctx.stroke();
     }
@@ -94,22 +104,23 @@ function linesOf(element: HTMLElement) {
 /**
  * Prints every `data-print` element of one side in white, or in the colour its `--inked` names.
  * With `data-print="box"` the shape is white and the words in it black. `data-always` elements
- * are printed for both sides.
+ * are printed for both sides. Everything is painted where it is before the first scroll; `rest`
+ * is where text comes to rest later, which the background leaves free.
  */
-export function paintInside(canvas: HTMLCanvasElement, stage: HTMLElement, side: HTMLElement, scale: number) {
+export function paintInside(canvas: HTMLCanvasElement, stage: HTMLElement, side: HTMLElement, scale: number, rest: Box[]) {
   const bounds = stage.getBoundingClientRect();
   canvas.width = Math.round(bounds.width * scale);
   canvas.height = Math.round(bounds.height * scale);
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
   ctx.setTransform(scale, 0, 0, scale, 0, 0);
-  ctx.fillStyle = INK;
+  ctx.fillStyle = "#000";
   ctx.fillRect(0, 0, bounds.width, bounds.height);
   const quiet = [...stage.querySelectorAll("[data-quiet]")].map((e) => {
     const box = e.getBoundingClientRect();
     return new DOMRect(box.x - bounds.x, box.y - bounds.y, box.width, box.height);
   });
-  drawTraces(ctx, bounds.width, bounds.height, quiet);
+  drawTraces(ctx, bounds.width, bounds.height, [...quiet, ...rest]);
 
   for (const element of stage.querySelectorAll<HTMLElement>("[data-print]")) {
     if (!side.contains(element) && element.dataset.always === undefined) continue;
@@ -118,19 +129,24 @@ export function paintInside(canvas: HTMLCanvasElement, stage: HTMLElement, side:
     ctx.letterSpacing = style.letterSpacing === "normal" ? "0px" : style.letterSpacing;
     ctx.textBaseline = "alphabetic";
     const boxed = element.dataset.print === "box";
+    const layer = element.closest("[data-intro]") ? 2 : 1;
+    ctx.globalCompositeOperation = "lighter";
     if (boxed) {
       const box = element.getBoundingClientRect();
-      ctx.fillStyle = PAPER;
+      ctx.fillStyle = shade(layer, 1);
       ctx.beginPath();
       ctx.roundRect(box.left - bounds.left, box.top - bounds.top, box.width, box.height, box.height / 2);
       ctx.fill();
+      // Black words: take the light away again, in this layer only.
+      ctx.globalCompositeOperation = "multiply";
     }
     for (const line of linesOf(element)) {
       const text = line.text.trimEnd();
       const metrics = ctx.measureText(text);
       const x = line.x - bounds.left;
       const y = line.top - bounds.top;
-      ctx.fillStyle = boxed ? INK : style.getPropertyValue("--inked").trim() || PAPER;
+      const inked = style.getPropertyValue("--inked").trim();
+      ctx.fillStyle = boxed ? "#f0f" : shade(layer, inked ? lightness(inked) : 1);
       ctx.fillText(text, x, y + metrics.fontBoundingBoxAscent);
     }
   }

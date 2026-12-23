@@ -22,6 +22,8 @@ const damp = (rate: number, dt: number) => 1 - Math.exp(-rate * dt);
 export interface Options {
   canvas: HTMLCanvasElement;
   photos: Photo[];
+  /** Pixels at the bottom of the canvas that the caption covers. */
+  covered(): number;
   still: boolean;
   signal: AbortSignal;
   /** The picture within reach, or null. */
@@ -328,14 +330,17 @@ export function startWorld(options: Options): World {
     if (looking >= 0) {
       const { spot, w, h } = pictures[looking];
       const spread = Math.tan((camera.fov * Math.PI) / 360);
-      const far = Math.max((h + 0.4) / 2 / spread / 0.74, (w + 0.4) / 2 / (spread * camera.aspect) / 0.94);
+      // The picture gets the height between the buttons and the caption, however long its story is.
+      const above = (tall ? 54 : 24) / canvas.clientHeight;
+      const below = options.covered() / canvas.clientHeight + 0.015;
+      const far = Math.max((h + 0.4) / 2 / spread / Math.min(0.74, 1 - above - below), (w + 0.4) / 2 / (spread * camera.aspect) / 0.94);
       const nx = Math.sin(spot.turn);
       const nz = Math.cos(spot.turn);
       const from = { x: spot.x + nx * 0.4, z: spot.z + nz * 0.4 };
       const t = clear(from.x, from.z, spot.x + nx * far, spot.z + nz * far, 0.12);
       const d = 0.4 + (far - 0.4) * t;
       // Lifted a little in the view, so the caption has room below.
-      const drop = d * spread * 0.14;
+      const drop = d * spread * Math.max(0.14, below - above);
       wantEye.set(spot.x + nx * d, EYE_LEVEL - drop, spot.z + nz * d);
       wantAim.set(spot.x, EYE_LEVEL - drop, spot.z);
       return;

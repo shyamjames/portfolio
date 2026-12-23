@@ -44,19 +44,19 @@ const E = Math.PI / 2;
 
 /** In walking order: straight ahead first, then round the room to the right. */
 export const SPOTS: Spot[] = [
-  { x: 0, z: -HALF_Z, turn: 0, w: 3.5, h: 2.35 },
-  { x: 4.04, z: -1.5, turn: -E, w: 2.4, h: 1.8 },
-  { x: 8, z: -HALF_Z, turn: 0, w: 2.5, h: 1.9 },
-  { x: 4.36, z: -1.5, turn: E, w: 2.4, h: 1.8 },
-  { x: HALF_X, z: -3.4, turn: -E, w: 2.4, h: 1.9 },
-  { x: HALF_X, z: 2.6, turn: -E, w: 2.4, h: 1.9 },
-  { x: 7, z: HALF_Z, turn: Math.PI, w: 2.4, h: 1.9 },
-  { x: -7, z: HALF_Z, turn: Math.PI, w: 2.4, h: 1.9 },
-  { x: -HALF_X, z: 2.6, turn: E, w: 2.4, h: 1.9 },
-  { x: -HALF_X, z: -3.4, turn: E, w: 2.4, h: 1.9 },
-  { x: -4.36, z: -1.5, turn: -E, w: 2.4, h: 1.8 },
-  { x: -8, z: -HALF_Z, turn: 0, w: 2.5, h: 1.9 },
-  { x: -4.04, z: -1.5, turn: E, w: 2.4, h: 1.8 },
+  { x: 0, z: -HALF_Z, turn: 0, w: 3.5, h: 2.7 },
+  { x: 4.04, z: -1.5, turn: -E, w: 2.4, h: 2.3 },
+  { x: 8, z: -HALF_Z, turn: 0, w: 2.5, h: 2.3 },
+  { x: 4.36, z: -1.5, turn: E, w: 2.4, h: 2.3 },
+  { x: HALF_X, z: -3.4, turn: -E, w: 2.4, h: 2.3 },
+  { x: HALF_X, z: 2.6, turn: -E, w: 2.4, h: 2.3 },
+  { x: 7, z: HALF_Z, turn: Math.PI, w: 2.4, h: 2.3 },
+  { x: -7, z: HALF_Z, turn: Math.PI, w: 2.4, h: 2.3 },
+  { x: -HALF_X, z: 2.6, turn: E, w: 2.4, h: 2.3 },
+  { x: -HALF_X, z: -3.4, turn: E, w: 2.4, h: 2.3 },
+  { x: -4.36, z: -1.5, turn: -E, w: 2.4, h: 2.3 },
+  { x: -8, z: -HALF_Z, turn: 0, w: 2.5, h: 2.3 },
+  { x: -4.04, z: -1.5, turn: E, w: 2.4, h: 2.3 },
 ];
 
 export const EYE_LEVEL = 1.78;

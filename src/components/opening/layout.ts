@@ -10,10 +10,10 @@ interface Plan {
 
 /**
  * Where the ink rests and where each object floats, for wide and tall screens. `intro` tells if
- * there are words beside the name, `line` is where the line beside the jobs comes down, and `free`
- * is the height left under the button.
+ * there are words beside the name, `line` is where the line beside the jobs comes down, `tail` is
+ * where the row with the button ends, and `free` is the height left under it.
  */
-export function arrange(width: number, height: number, intro: boolean, line: number, free: number): Plan {
+export function arrange(width: number, height: number, intro: boolean, line: number, tail: number, free: number): Plan {
   if (width / height <= 0.8) {
     const u = Math.min(width / 390, 1.9);
     return {
@@ -41,6 +41,8 @@ export function arrange(width: number, height: number, intro: boolean, line: num
   const short = height < 480;
   // High enough to fill the bottom, low enough to stay off the button.
   const tide = Math.min(height * 0.12, free * 0.6);
+  // In narrow windows the row with the button reaches the chip until the name moves aside.
+  const crowded = intro && tail > width * 0.705 - 64 * u;
   return {
     homes: [
       { x: 0, y: height, radius: 190 * u },
@@ -62,8 +64,8 @@ export function arrange(width: number, height: number, intro: boolean, line: num
         monitor: short ? { x: width * 0.925, y: height * 0.8, scale: 0.8 * u } : { x: width * 0.85, y: height * (intro ? 0.715 : 0.785), scale: 1.02 * u },
         ctrl: { x: width * 0.075, y: height * 0.8, scale: 1.05 * u },
         c: { x: width * (intro ? 0.145 : 0.165), y: height * (intro ? 0.93 : 0.9), scale: 1.0 * u },
-        cursor: intro ? { x: width * 0.63, y: height * 0.68, scale: 0.9 * u } : { x: width * 0.052, y: height * 0.5, scale: 0.9 * u },
-        ...(short ? {} : { chip: { x: width * 0.705, y: height * (intro ? 0.8 : 0.93), scale: 0.72 * u } }),
+        cursor: intro ? { x: width * 0.63, y: height * 0.68, scale: 0.9 * u, before: { x: width * 0.8, y: height * 0.47 } } : { x: width * 0.052, y: height * 0.5, scale: 0.9 * u },
+        ...(short ? {} : { chip: { x: width * 0.705, y: height * (intro ? 0.8 : 0.93), scale: 0.72 * u, ...(crowded && { before: { x: width * 0.715, y: height * 0.8 + 46 * u } }) } }),
       },
       cable: { x: width * 0.955, length: height * 0.3, scale: 1.0 * u },
     },

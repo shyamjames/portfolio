@@ -58,6 +58,13 @@ export class Thread {
     this.beads = [...stops, 0].map((y) => ({ y, radius: 0 }));
   }
 
+  /** Takes the line along while the page scrolls, without starting over. */
+  move(x: number, surface: number, foot: number) {
+    this.x = x;
+    this.surface = surface;
+    this.foot = foot;
+  }
+
   /** The finished drawing, for people who prefer no motion. */
   settle() {
     this.risen = 1;

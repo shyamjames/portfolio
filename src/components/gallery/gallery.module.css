@@ -133,9 +133,32 @@
   color: #5a5858;
 }
 
-.caption div {
+.caption > div:last-child {
   display: flex;
   gap: 0.4rem;
+}
+
+.words {
+  max-width: 30rem;
+}
+
+/* Beside the words, so the photo keeps its height. */
+@media (min-width: 40rem) {
+  .caption {
+    flex-wrap: nowrap;
+  }
+
+  .caption > div:last-child {
+    flex: none;
+  }
+}
+
+.gallery .story {
+  margin: 0.15rem 0 0.2rem;
+  font-size: 1rem;
+  font-weight: 450;
+  line-height: 1.35;
+  text-wrap: pretty;
 }
 
 .caption button {
@@ -213,9 +236,15 @@
   max-height: 85svh;
 }
 
+.list figure {
+  width: fit-content;
+}
+
 .list figcaption {
+  /* As wide as the photo, however long the story is. */
+  width: 0;
+  min-width: 100%;
   padding-top: 0.6rem;
-  font-weight: 700;
 }
 
 /* The page arrives through a hole in the ink, and leaves the same way. */
