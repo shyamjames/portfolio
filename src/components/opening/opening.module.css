@@ -488,7 +488,7 @@ button.button:focus-visible {
     --size: max(5rem, min(14vw, (100svh - 18.5rem) / 1.75));
     --name-top: calc(4rem + (100svh - 16.75rem - var(--size) * 1.42) * 0.36);
     --end-inset: max(var(--edge), 6.5vw);
-    --travel: 85svh;
+    --travel: 145svh;
   }
 
   .intro {

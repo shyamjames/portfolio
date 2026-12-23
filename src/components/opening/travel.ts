@@ -19,8 +19,8 @@ export interface Move {
 }
 
 const HERE: Move = { x: 0, y: 0 };
-/** Share of the scroll the wide layout moves in. The rest is a moment to read. */
-const MOVING = 0.8;
+/** The wide layout moves during this much scrolling, in screens, but at most this share of it all. */
+const MOVING = { screens: 0.75, share: 0.8 };
 
 const boxOf = (element: Element, bounds: DOMRect): Box => {
   const r = element.getBoundingClientRect();
@@ -88,7 +88,8 @@ export class Travel {
         this.end[PARTS[i]] = { x: Math.round(box.x - from.x), y: Math.round(box.y - from.y) };
       });
       delete home.dataset.at;
-      this.length = (home.offsetHeight - stage.offsetHeight) * MOVING;
+      // The rest of the scroll holds the page still, so a fast scroll doesn't run past the words.
+      this.length = Math.min(stage.offsetHeight * MOVING.screens, (home.offsetHeight - stage.offsetHeight) * MOVING.share);
     } else if (this.kind === "up") {
       const { name } = this.start;
       const lift = Math.round(name.y + name.height + 48);
