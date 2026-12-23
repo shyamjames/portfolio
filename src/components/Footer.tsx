@@ -1,24 +1,25 @@
+import InkEdge from "@/components/projects/InkEdge";
 import { profile } from "@/data/portfolio";
-import FpsCounter from "@/components/FpsCounter";
+import styles from "./footer.module.css";
+
+const bare = (url: string) => url.replace(/^https?:\/\/(www\.)?/, "");
 
 export default function Footer() {
   return (
-    <footer className="mt-12 py-8 px-4 md:px-8 max-w-7xl mx-auto w-full border-t border-[var(--color-border)]">
-      <div className="flex flex-col sm:flex-row items-center justify-between gap-4 font-mono text-xs text-muted">
-        <div className="flex items-center gap-2">
-          <span className="w-2 h-2 rounded-full bg-[#00A63D]"></span>
-          <span>© {new Date().getFullYear()} {profile.name}. All systems normal.</span>
-        </div>
-        <div className="flex items-center gap-3">
-          <FpsCounter />
-          <span className="neu-inset-sm px-2.5 py-1 rounded">
-            DESIGN: NEUMORPHIC
-          </span>
-          <span className="neu-inset-sm px-2.5 py-1 rounded">
-            STACK: NEXT.JS
-          </span>
-        </div>
+    <footer className={styles.footer}>
+      <InkEdge kind="rise" />
+      <div className={styles.contact}>
+        <p className="prompt">cat contact.txt</p>
+        <address>
+          <a href={`mailto:${profile.email}`}>{profile.email}</a>
+          <a href={profile.socials.github}>{bare(profile.socials.github)}</a>
+          <a href={profile.socials.linkedin}>{bare(profile.socials.linkedin)}</a>
+          <span>{profile.location}</span>
+        </address>
       </div>
+      <a href="#top" className={styles.up}>
+        Back to top <kbd aria-hidden="true">cd ~</kbd>
+      </a>
     </footer>
   );
 }

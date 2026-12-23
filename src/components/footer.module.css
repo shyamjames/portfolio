@@ -1,0 +1,73 @@
+.footer {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 2.5rem;
+  padding: 3.5rem var(--edge) 2.5rem;
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.contact address {
+  display: grid;
+  justify-items: start;
+  margin-top: 0.75rem;
+  font-size: clamp(1.125rem, 2vw, 1.625rem);
+  font-style: normal;
+  font-weight: 600;
+}
+
+.contact address > * {
+  padding-block: 0.3rem;
+}
+
+.contact a {
+  text-underline-offset: 0.22em;
+  text-decoration-thickness: 2px;
+}
+
+.contact a:hover {
+  text-decoration-line: underline;
+}
+
+.contact span {
+  color: #908f8d;
+}
+
+.up {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 3rem;
+  padding: 0.25rem 1.5rem 0;
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 1.125rem;
+  font-weight: 700;
+  transition: transform 160ms ease-out;
+}
+
+.up kbd {
+  font-family: ui-monospace, "JetBrains Mono", "DejaVu Sans Mono", monospace;
+  font-size: 0.875rem;
+  font-weight: 400;
+  color: #5a5858;
+}
+
+.up:hover {
+  transform: scale(1.05);
+}
+
+.footer a:focus-visible {
+  outline: 3px solid var(--paper);
+  outline-offset: 4px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .up {
+    transition: none;
+  }
+}

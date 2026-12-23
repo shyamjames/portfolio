@@ -1,11 +1,13 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { galleryOpen } from "@/data/gallery";
 import { profile } from "@/data/portfolio";
 import type { Stage } from "./stage";
 import styles from "./opening.module.css";
 
-const INK_LINE = "exam paperwork and runaway processes.";
+const INK_LINE = "Arch Linux, by the way.";
 
 export default function Opening() {
   const stageRef = useRef<HTMLElement>(null);
@@ -110,6 +112,7 @@ export default function Opening() {
         <p data-quiet="">{profile.location}</p>
         <nav aria-label="Main" data-quiet="">
           <a href="#projects" className={styles.jump}>Projects</a>
+          {galleryOpen && <Link href="/gallery" className={styles.jump}>Gallery</Link>}
           <a href={`mailto:${profile.email}`}>Email</a>
           <a href={profile.socials.github}>GitHub</a>
           <a href={profile.socials.linkedin}>LinkedIn</a>
@@ -122,7 +125,7 @@ export default function Opening() {
         </button>
         <p className={styles.hint}>
           <span className={styles.mouse}>or drag anywhere to pour ink</span>
-          <span className={styles.touch}>or swipe sideways to pour ink</span>
+          <span className={styles.touch}>or swipe sideways</span>
         </p>
       </div>
     </section>

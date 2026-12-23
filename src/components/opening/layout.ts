@@ -14,11 +14,11 @@ export function arrange(width: number, height: number): { homes: Circle[]; layou
       ],
       layout: {
         places: {
-          monitor: { x: width * 0.66, y: height * 0.76, scale: 0.66 * u },
-          ctrl: { x: width * 0.2, y: height * 0.71, scale: 0.6 * u },
-          c: { x: width * 0.31, y: height * 0.83, scale: 0.58 * u },
-          cursor: { x: width * 0.87, y: height * 0.55, scale: 0.46 * u },
-          chip: { x: width * 0.52, y: height * 0.59, scale: 0.5 * u },
+          monitor: { x: width * 0.66, y: height * 0.79, scale: 0.64 * u },
+          ctrl: { x: width * 0.2, y: height * 0.75, scale: 0.58 * u },
+          c: { x: width * 0.31, y: height * 0.88, scale: 0.56 * u },
+          cursor: { x: width * 0.87, y: height * 0.645, scale: 0.44 * u },
+          chip: { x: width * 0.52, y: height * 0.655, scale: 0.48 * u },
         },
         cable: null,
       },

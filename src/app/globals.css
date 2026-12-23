@@ -1,6 +1,8 @@
 @import "tailwindcss";
 
 :root {
+  --edge: clamp(1.25rem, 3.2vw, 3rem);
+  --spill: clamp(5rem, 13vw, 12rem);
   --paper: #f1efed;
   --ink: #060506;
 }
@@ -23,4 +25,16 @@ body {
   html {
     scroll-behavior: smooth;
   }
+}
+
+/* A shell prompt in front of a short command. */
+.prompt {
+  margin: 0;
+  font-family: ui-monospace, "JetBrains Mono", "DejaVu Sans Mono", monospace;
+  font-size: 1rem;
+}
+
+.prompt::before {
+  content: "[shyam@arch ~]$ " / "";
+  opacity: 0.62;
 }

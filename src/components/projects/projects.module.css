@@ -1,6 +1,4 @@
 .projects {
-  --edge: clamp(1.25rem, 3.2vw, 3rem);
-  --spill: clamp(5rem, 13vw, 12rem);
   position: relative;
 }
 

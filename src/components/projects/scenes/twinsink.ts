@@ -1,6 +1,6 @@
 import { INK, PAPER, clamp, disc, hatch, lerp, liquid, lively, out, part, pop, rounded, shape, smooth, type Draw } from "../pen";
 
-// One sound, two devices. Bluetooth runs late, so the speakers wait until both beats line up.
+// One sound, two devices. Drawn on ink. Bluetooth runs late, so the speakers wait until both beats line up.
 
 type Point = { x: number; y: number };
 
@@ -80,7 +80,7 @@ function headphones(ctx: CanvasRenderingContext2D, x: number, y: number, s: numb
     const cup = rounded(-24, -44, 48, 88, 20);
     shape(ctx, cup, side < 0 ? "#f8f6f4" : "#d2cfcc");
     if (side > 0) hatch(ctx, cup, { x: -24, y: -44, w: 48, h: 88 }, 7, 2.4);
-    shape(ctx, rounded(side < 0 ? 12 : -30, -36, 18, 72, 9), INK, 0);
+    shape(ctx, rounded(side < 0 ? 12 : -30, -36, 18, 72, 9), "#5a5858", 2.5);
     ctx.restore();
   }
   ctx.restore();
@@ -88,7 +88,7 @@ function headphones(ctx: CanvasRenderingContext2D, x: number, y: number, s: numb
 
 function ripples(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, level: number, u: number) {
   if (level < 0.08) return;
-  ctx.strokeStyle = INK;
+  ctx.strokeStyle = PAPER;
   ctx.lineCap = "round";
   for (let i = 0; i < 2; i++) {
     ctx.lineWidth = (6 - i * 2) * u * clamp(level);
@@ -119,7 +119,7 @@ export const twinsink: Draw = (ctx, box, p, time, size) => {
   const lag = [late * sync, late];
 
   const bars = (points: { x: number; y: number; a: number }[], shown: number, start: number, delay: number, open = 1) => {
-    ctx.strokeStyle = INK;
+    ctx.strokeStyle = PAPER;
     ctx.lineWidth = 6.4 * u;
     ctx.lineCap = "round";
     ctx.beginPath();
@@ -150,8 +150,8 @@ export const twinsink: Draw = (ctx, box, p, time, size) => {
     levels[i] = split >= 1 ? clamp(beat((path.length * step) / spacing - travel + lag[i])) : 0;
   });
 
-  // The hub is one drop of ink.
-  ctx.fillStyle = INK;
+  // The hub is one drop.
+  ctx.fillStyle = PAPER;
   liquid(ctx, lively(hub.x, hub.y, 48 * u * pop(part(p, 0.13, 0.24)) * (1 + 0.1 * beat(-travel)), time, 1), Math.max(2, 4 * u));
 
   speaker(ctx, devices[0].x, devices[0].y, 0.86 * u * born[0], levels[0]);
@@ -170,30 +170,30 @@ export const twinsink: Draw = (ctx, box, p, time, size) => {
     else ctx.translate(hub.x, devices[0].y + 172 * u);
     ctx.scale(pop(control), pop(control));
     ctx.translate(-length / 2, 0);
-    ctx.fillStyle = INK;
+    ctx.fillStyle = PAPER;
     ctx.font = `650 ${Math.max(13, 21 * u)}px ${font}`;
     ctx.textBaseline = "middle";
     ctx.textAlign = "left";
     ctx.fillText(sync < 1 ? "Delay speakers" : "In sync", 0, -19 * u);
     ctx.lineWidth = 6 * u;
     ctx.lineCap = "round";
-    ctx.strokeStyle = "#bdbab7";
+    ctx.strokeStyle = "#5a5858";
     ctx.beginPath();
     ctx.moveTo(0, 14 * u);
     ctx.lineTo(length, 14 * u);
     ctx.stroke();
     const knob = lerp(0.06, 0.62, sync) * length;
-    ctx.strokeStyle = INK;
+    ctx.strokeStyle = PAPER;
     ctx.beginPath();
     ctx.moveTo(0, 14 * u);
     ctx.lineTo(knob, 14 * u);
     ctx.stroke();
-    shape(ctx, disc(knob, 14 * u, 14 * u), PAPER, 5 * u);
+    shape(ctx, disc(knob, 14 * u, 14 * u), INK, 5 * u, PAPER);
     ctx.restore();
   }
 
   // Names of the two devices.
-  ctx.fillStyle = INK;
+  ctx.fillStyle = PAPER;
   ctx.textAlign = "center";
   ctx.textBaseline = "alphabetic";
   ctx.font = `600 ${Math.max(13, 19 * u)}px ${font}`;

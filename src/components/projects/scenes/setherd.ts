@@ -1,6 +1,6 @@
 import { INK, PAPER, arrow, lerp, liquid, lively, out, part, pop, rounded, smooth, type Draw } from "../pen";
 
-// Loose services become one group; closing the window stops them all. Drawn on ink.
+// Loose services become one group; closing the window stops them all.
 
 const SERVICES = [
   { name: "web server", r: 86, from: [-0.34, -0.26], to: [-66, 34] },
@@ -29,14 +29,14 @@ export const setherd: Draw = (ctx, box, p, time, size) => {
     ctx.translate(cx, cy);
     ctx.scale(lerp(0.7, 1, Math.min(1, grow + 0.0001)), Math.max(0.001, grow));
     ctx.globalAlpha = Math.min(1, frame * 3);
-    ctx.strokeStyle = PAPER;
+    ctx.strokeStyle = INK;
     ctx.lineWidth = 3 * u;
     ctx.stroke(rounded(-w / 2, -h / 2, w, h, 22 * u));
     ctx.beginPath();
     ctx.moveTo(-w / 2, -h / 2 + 52 * u);
     ctx.lineTo(w / 2, -h / 2 + 52 * u);
     ctx.stroke();
-    ctx.fillStyle = PAPER;
+    ctx.fillStyle = INK;
     ctx.font = `600 ${20 * u}px ${style.fontFamily}`;
     ctx.textAlign = "left";
     ctx.textBaseline = "middle";
@@ -49,7 +49,7 @@ export const setherd: Draw = (ctx, box, p, time, size) => {
       ctx.beginPath();
       ctx.arc(0, 0, 16 * u, 0, Math.PI * 2);
       ctx.fill();
-      ctx.strokeStyle = INK;
+      ctx.strokeStyle = PAPER;
     }
     ctx.lineCap = "round";
     ctx.beginPath();
@@ -76,7 +76,7 @@ export const setherd: Draw = (ctx, box, p, time, size) => {
       seed: i * 2.4,
     };
   });
-  ctx.fillStyle = PAPER;
+  ctx.fillStyle = INK;
   liquid(
     ctx,
     drops.flatMap((d) => {
@@ -87,7 +87,7 @@ export const setherd: Draw = (ctx, box, p, time, size) => {
     }),
     Math.max(2.5, 5 * u),
   );
-  ctx.fillStyle = INK;
+  ctx.fillStyle = PAPER;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   for (const d of drops) {
@@ -104,20 +104,23 @@ export const setherd: Draw = (ctx, box, p, time, size) => {
     const tx = cx + 192 * u;
     const ty = cy - 184 * u;
     ctx.globalAlpha = 1 - leave;
-    arrow(ctx, lerp(box.x + box.w * 0.98, tx, reach), lerp(size.h + 40, ty, reach), 1.35 * u * (1 - 0.12 * Math.sin(Math.PI * click)), INK, PAPER);
+    arrow(ctx, lerp(box.x + box.w * 0.98, tx, reach), lerp(size.h + 40, ty, reach), 1.35 * u * (1 - 0.12 * Math.sin(Math.PI * click)), PAPER, INK);
     ctx.globalAlpha = 1;
   }
 
-  const done = part(p, 0.86, 0.95);
+  // All processes stopped: just a waiting prompt.
+  const done = part(p, 0.87, 0.95);
   if (done > 0) {
-    ctx.save();
-    ctx.translate(cx, cy);
-    ctx.scale(pop(done), pop(done));
-    ctx.fillStyle = PAPER;
-    ctx.textAlign = "center";
-    ctx.font = `400 ${82 * u}px ${style.getPropertyValue("--font-display")}`;
-    ctx.fillText("Nothing left", 0, -46 * u);
-    ctx.fillText("running", 0, 46 * u);
-    ctx.restore();
+    const prompt = "[shyam@arch ~]$ ";
+    ctx.fillStyle = INK;
+    ctx.textAlign = "left";
+    ctx.textBaseline = "middle";
+    ctx.font = `600 ${Math.max(15, 26 * u)}px ui-monospace, "JetBrains Mono", "DejaVu Sans Mono", monospace`;
+    const wide = ctx.measureText(prompt).width;
+    const tall = Math.max(15, 26 * u);
+    const left = cx - wide / 2;
+    const typed = prompt.slice(0, Math.ceil(prompt.length * done));
+    ctx.fillText(typed, left, cy);
+    if (done < 1 || time % 1.1 < 0.6) ctx.fillRect(left + ctx.measureText(typed).width, cy - tall * 0.62, tall * 0.56, tall * 1.15);
   }
 };

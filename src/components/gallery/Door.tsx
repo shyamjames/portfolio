@@ -1,0 +1,110 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState, type MouseEvent } from "react";
+import { INK, PAPER, liquid, lively, out, part, pop, rounded, type Drop } from "@/components/projects/pen";
+import { animate, prefersStill } from "@/components/projects/ticker";
+import { drawPlayer } from "./player";
+import styles from "./door.module.css";
+
+/** The hole in the page that leads to the gallery. */
+export default function Door() {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const router = useRouter();
+  const [dive, setDive] = useState<{ x: number; y: number } | null>(null);
+
+  useEffect(() => {
+    const canvas = canvasRef.current!;
+    const ctx = canvas.getContext("2d")!;
+    const motion = prefersStill();
+    let w = 0;
+    let h = 0;
+    let shown = 0;
+
+    const paint = (p: number, time: number) => {
+      ctx.clearRect(0, 0, w, h);
+      const cx = w / 2;
+      const cy = h * 0.53;
+      const r = Math.min(w * 0.4, h * 0.38);
+      const open = pop(part(p, 0.1, 0.6));
+      const hole: Drop[] = lively(cx, cy, r * 0.95 * open, time * 0.8, 1);
+      // Smaller drops around the rim, as if the ink had just landed.
+      [[-1.05, 0.72, 0.13], [1.12, -0.55, 0.1], [0.98, 0.78, 0.07], [-1.12, -0.5, 0.06]].forEach(([x, y, size]) => hole.push({ x: cx + x * r, y: cy + y * r, r: r * size * open }));
+      ctx.fillStyle = INK;
+      liquid(ctx, hole, 5);
+
+      // Frames waiting on the other side.
+      const s = r / 200;
+      const glimpse = part(p, 0.45, 0.8);
+      ctx.strokeStyle = PAPER;
+      ctx.lineWidth = 3 * s;
+      ctx.globalAlpha = glimpse;
+      for (const [x, y, fw, fh] of [[-104, -44, 74, 54], [104, -66, 54, 72], [112, 48, 64, 48]]) {
+        const sway = Math.sin(time * 0.9 + x) * 4 * s;
+        ctx.stroke(rounded(cx + (x - fw / 2) * s, cy + (y - fh / 2) * s + sway, fw * s, fh * s, 3 * s));
+      }
+      ctx.globalAlpha = 1;
+
+      // Someone leans out to wave.
+      const climb = out(part(p, 0.5, 0.95));
+      if (climb <= 0) return;
+      ctx.save();
+      const inside = new Path2D();
+      inside.rect(0, 0, w, cy);
+      inside.arc(cx, cy, r * 0.9, 0, Math.PI * 2);
+      ctx.clip(inside);
+      ctx.translate(cx - 10 * s, cy + r * (1.95 - 0.95 * climb));
+      ctx.scale(s * 1.12, s * 1.12);
+      drawPlayer(ctx, { view: "front", step: 0, stride: 0, time, wave: part(p, 0.8, 1), blink: time % 3.4 > 3.25 });
+      ctx.restore();
+    };
+
+    const measure = () => {
+      const box = canvas.getBoundingClientRect();
+      const ratio = Math.min(window.devicePixelRatio || 1, 2);
+      w = box.width;
+      h = box.height;
+      canvas.width = Math.round(w * ratio);
+      canvas.height = Math.round(h * ratio);
+      ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+      paint(motion.matches ? 1 : shown, 0);
+    };
+    const resizer = new ResizeObserver(measure);
+    resizer.observe(canvas);
+    const stop = animate(canvas, (dt, time) => {
+      if (motion.matches) return;
+      const box = canvas.getBoundingClientRect();
+      const target = Math.min(1, Math.max(0, (window.innerHeight - box.top) / (window.innerHeight * 0.75)));
+      shown += (target - shown) * (1 - Math.exp(-dt * 7));
+      paint(shown, time);
+    });
+    return () => {
+      resizer.disconnect();
+      stop();
+    };
+  }, []);
+
+  function enter(event: MouseEvent) {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || prefersStill().matches) return;
+    event.preventDefault();
+    const box = canvasRef.current!.getBoundingClientRect();
+    setDive({ x: box.left + box.width / 2, y: box.top + box.height * 0.53 });
+    // The ink covers the page first, then the gallery opens out of it.
+    setTimeout(() => router.push("/gallery"), 480);
+  }
+
+  return (
+    <section id="gallery" className={styles.door}>
+      <div className={styles.copy}>
+        <h2>Step into my gallery</h2>
+        <p>I take photos too. Walk around and find them.</p>
+        <Link href="/gallery" className={styles.enter} onClick={enter}>
+          Enter the gallery
+        </Link>
+      </div>
+      <canvas ref={canvasRef} className={styles.hole} aria-hidden="true" />
+      {dive && <div className={styles.dive} style={{ left: dive.x, top: dive.y }} />}
+    </section>
+  );
+}

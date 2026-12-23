@@ -10,6 +10,7 @@ export default function Projects() {
       <div className={styles.dark}>
         <InkEdge kind="rise" />
         <Intro>
+          <p className="prompt">ls projects</p>
           <ul className={styles.list}>
             {projects.map((project) => (
               <li key={project.id}>
@@ -22,7 +23,7 @@ export default function Projects() {
       </div>
 
       {projects.map((project) => {
-        const dark = project.id === "setherd";
+        const dark = project.id === "twinsink";
         return (
           <div key={project.id} className={dark ? styles.dark : styles.light}>
             {dark && <InkEdge kind="rise" />}
@@ -31,7 +32,7 @@ export default function Projects() {
               {project.subtitle && <p className={styles.full}>{project.subtitle}</p>}
               <p>{project.description}</p>
               <p className={styles.tech}>{project.tech.join(", ")}</p>
-              {project.link && <a href={project.link}>See {project.title} on GitHub</a>}
+              {project.link && <a href={project.link}>{project.linkText ?? project.title}</a>}
             </Scene>
             {dark && <InkEdge kind="drip" />}
           </div>

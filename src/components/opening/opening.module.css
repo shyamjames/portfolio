@@ -156,6 +156,7 @@
 }
 
 .controls button {
+  flex: none;
   min-height: 3rem;
   padding: 0.25rem 1.5rem 0;
   border: 0;
@@ -257,9 +258,19 @@
     font-size: clamp(1.0625rem, 4.4vw, 1.625rem);
   }
 
+  .top {
+    font-size: min(1em, 4vw);
+    white-space: nowrap;
+  }
+
+  /* Muted on both sides of the ink. */
+  .top p {
+    color: #8c8c8c;
+  }
+
+  /* Under the job titles, clear of the ink at the bottom. */
   .controls {
-    top: auto;
-    bottom: 1.5rem;
+    top: calc(var(--line-top) + clamp(1.0625rem, 4.4vw, 1.625rem) * 7);
     left: var(--edge);
   }
 }

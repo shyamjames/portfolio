@@ -62,6 +62,7 @@ export interface Project {
   description: string;
   tech: string[];
   link?: string;
+  linkText?: string;
 }
 
 // Keep the RAISE text to what it is and who uses it.
@@ -73,13 +74,8 @@ export const projects: Project[] = [
     description:
       "Exam answer scripts, evaluated on a computer instead of on paper. I built about half of it, and the college uses it today.",
     tech: ["Django", "PostgreSQL"],
-  },
-  {
-    id: "setherd",
-    title: "setherd",
-    description:
-      "Starts everything a project needs to run, like a web server, a frontend and a worker, as one group. Close it and nothing is left running. On Linux, from the command line, a terminal screen or its own window.",
-    tech: ["Rust"],
+    link: "https://raise.rajagiri.edu/about/",
+    linkText: "About RAISE",
   },
   {
     id: "twinsink",
@@ -88,6 +84,14 @@ export const projects: Project[] = [
       "Plays your computer's sound on two devices at once, like speakers and Bluetooth headphones, and delays one so both stay in step. It runs quietly in the background on Linux, no window needed.",
     tech: ["Rust", "PipeWire"],
     link: "https://github.com/shyamjames/twinsink",
+    linkText: "See TwinSink on GitHub",
+  },
+  {
+    id: "setherd",
+    title: "setherd",
+    description:
+      "Starts everything a project needs to run, like a web server, a frontend and a worker, as one group. Close it and nothing is left running. On Linux, from the command line, a terminal screen or its own window.",
+    tech: ["Rust"],
   },
 ];
 
