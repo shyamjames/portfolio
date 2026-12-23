@@ -3,11 +3,74 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { galleryOpen } from "@/data/gallery";
-import { profile } from "@/data/portfolio";
+import { profile, projects } from "@/data/portfolio";
 import type { Stage } from "./stage";
 import styles from "./opening.module.css";
 
 const INK_LINE = "Arch Linux, by the way.";
+const POUR = "Pour it all";
+const DRAIN = "Drain it";
+
+const links = [
+  { label: "Projects", href: "#projects", wide: true },
+  ...(galleryOpen ? [{ label: "Gallery", href: "/gallery", wide: true }] : []),
+  { label: "Email", href: `mailto:${profile.email}` },
+  { label: "GitHub", href: profile.socials.github },
+  { label: "LinkedIn", href: profile.socials.linkedin },
+] as { label: string; href: string; wide?: boolean }[];
+
+/** Turns the name of a project into a link to it. */
+function linked(words: string) {
+  const project = projects.find(({ title, link }) => link && words.includes(title));
+  if (!project) return words;
+  const [before, after] = words.split(project.title);
+  return (
+    <>
+      {before}
+      <a href={project.link}>{project.title}</a>
+      {after}
+    </>
+  );
+}
+
+/** A few words beside the name, answered by a terminal. Like the links, it is drawn twice and pressed on top. */
+function Intro({ real }: { real?: boolean }) {
+  return (
+    <div className={styles.intro} data-intro="" data-quiet="" aria-hidden={!real}>
+      <p className={styles.whoami}>
+        <span data-print="">[shyam@arch ~]$</span> <span data-print="">whoami</span>
+      </p>
+      {profile.intro.map((words) => (
+        <p key={words} data-print="">{real ? linked(words) : words}</p>
+      ))}
+    </div>
+  );
+}
+
+/** How the top row and the button look. Drawn once on the page and once inside the ink. */
+function Looks({ button, hint }: { button: string; hint?: boolean }) {
+  return (
+    <div aria-hidden="true">
+      <div className={styles.top}>
+        <p data-print="" data-quiet="">{profile.location}</p>
+        <div className={styles.links}>
+          {links.map(({ label, href, wide }) => (
+            <span key={href} className={wide ? styles.jump : undefined} data-print="">{label}</span>
+          ))}
+        </div>
+      </div>
+      <div className={styles.controls}>
+        <span className={styles.button} data-print="box">{button}</span>
+        {hint && (
+          <p className={styles.hint} data-quiet="">
+            <span className={styles.mouse} data-print="">or drag anywhere to pour ink</span>
+            <span className={styles.touch} data-print="">or swipe sideways</span>
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}
 
 export default function Opening() {
   const stageRef = useRef<HTMLElement>(null);
@@ -81,14 +144,19 @@ export default function Opening() {
             <span data-print="">AMES</span>
           </span>
         </h1>
-        <p className={styles.line} data-print="" data-quiet="">
+        <ol className={`${styles.line} ${styles.jobs}`} data-quiet="">
           {profile.jobs.map((job) => (
-            <span key={job.place}>
-              <span>{job.title},</span> <span>{job.place}</span>
-            </span>
+            <li key={job.place}>
+              {/* The ink draws a line through these on its way up. */}
+              <i data-dot="" aria-hidden="true" />
+              <span data-print="">{job.title}</span> <em data-print="">{job.place}</em>{" "}
+              <small data-print="" data-quiet="">{job.since} – now</small>
+            </li>
           ))}
-        </p>
+        </ol>
         <p className={styles.spoken}>Shyam tames {INK_LINE}</p>
+        <Intro />
+        <Looks button={POUR} hint />
       </div>
 
       {/* What the ink says once it covers everything. The canvas copies it from here. */}
@@ -104,29 +172,30 @@ export default function Opening() {
           </span>
         </div>
         <p className={styles.line} data-print="" data-quiet="">{INK_LINE}</p>
+        <Intro />
+        <Looks button={DRAIN} />
       </div>
 
       <canvas ref={canvasRef} className={styles.canvas} aria-hidden="true" />
 
+      {/* What you can press. It is see-through: the page and the ink each draw their own copy. */}
       <header className={styles.top}>
-        <p data-quiet="">{profile.location}</p>
+        <p className={styles.spoken}>{profile.location}</p>
         <nav aria-label="Main" data-quiet="">
-          <a href="#projects" className={styles.jump}>Projects</a>
-          {galleryOpen && <Link href="/gallery" className={styles.jump}>Gallery</Link>}
-          <a href={`mailto:${profile.email}`}>Email</a>
-          <a href={profile.socials.github}>GitHub</a>
-          <a href={profile.socials.linkedin}>LinkedIn</a>
+          {links.map(({ label, href, wide }) =>
+            href.startsWith("/") ? (
+              <Link key={href} href={href} className={wide ? styles.jump : undefined}>{label}</Link>
+            ) : (
+              <a key={href} href={href} className={wide ? styles.jump : undefined}>{label}</a>
+            ),
+          )}
         </nav>
       </header>
-
+      <Intro real />
       <div className={styles.controls} data-quiet="">
-        <button ref={tapRef} type="button" onClick={toggle}>
-          {side === "paper" ? "Pour it all" : "Drain it"}
+        <button ref={tapRef} type="button" className={styles.button} onClick={toggle}>
+          {side === "paper" ? POUR : DRAIN}
         </button>
-        <p className={styles.hint}>
-          <span className={styles.mouse}>or drag anywhere to pour ink</span>
-          <span className={styles.touch}>or swipe sideways</span>
-        </p>
       </div>
     </section>
   );

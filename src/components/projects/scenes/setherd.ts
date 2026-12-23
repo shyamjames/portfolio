@@ -65,7 +65,9 @@ export const setherd: Draw = (ctx, box, p, time, size) => {
   // The services.
   const drops = SERVICES.map((s, i) => {
     const restless = (1 - gather) * 16 * u;
-    const born = pop(part(p, 0.01 + i * 0.045, 0.12 + i * 0.045));
+    // The lowest one first, because the ink above lifts from the bottom up.
+    const wait = (SERVICES.length - 1 - i) * 0.04;
+    const born = pop(part(p, wait, 0.1 + wait));
     const fall = Math.pow(part(spill, i * 0.12, 0.76 + i * 0.12), 2);
     return {
       name: s.name,

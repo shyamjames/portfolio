@@ -1,8 +1,8 @@
 import type { Circle } from "./fluid";
 import type { Layout } from "./objects";
 
-/** Where the ink rests and where each object floats, for wide and tall screens. */
-export function arrange(width: number, height: number): { homes: Circle[]; layout: Layout } {
+/** Where the ink rests and where each object floats, for wide and tall screens. `intro` tells if there are words beside the name, and `line` is where the line beside the jobs comes down. */
+export function arrange(width: number, height: number, intro: boolean, line: number): { homes: Circle[]; layout: Layout } {
   if (width / height <= 0.8) {
     const u = Math.min(width / 390, 1.9);
     return {
@@ -14,11 +14,11 @@ export function arrange(width: number, height: number): { homes: Circle[]; layou
       ],
       layout: {
         places: {
-          monitor: { x: width * 0.66, y: height * 0.79, scale: 0.64 * u },
-          ctrl: { x: width * 0.2, y: height * 0.75, scale: 0.58 * u },
-          c: { x: width * 0.31, y: height * 0.88, scale: 0.56 * u },
-          cursor: { x: width * 0.87, y: height * 0.645, scale: 0.44 * u },
-          chip: { x: width * 0.52, y: height * 0.655, scale: 0.48 * u },
+          monitor: { x: width * 0.66, y: height * 0.76, scale: 0.66 * u },
+          ctrl: { x: width * 0.245, y: height * 0.7, scale: 0.6 * u },
+          c: { x: width * 0.31, y: height * 0.83, scale: 0.58 * u },
+          cursor: { x: width * 0.87, y: height * 0.56, scale: 0.46 * u },
+          chip: { x: width * 0.52, y: height * 0.59, scale: 0.5 * u },
         },
         cable: null,
       },
@@ -30,7 +30,13 @@ export function arrange(width: number, height: number): { homes: Circle[]; layou
   return {
     homes: [
       { x: 0, y: height, radius: 190 * u },
-      { x: width * 0.15, y: height * 1.06, radius: 130 * u },
+      // Low enough to leave the button dry.
+      ...(intro
+        ? [{ x: width * 0.15, y: height * 1.1, radius: 112 * u }]
+        : [
+            { x: width * 0.15, y: height * 1.06, radius: 130 * u },
+            { x: line - 30 * u, y: height * 1.06, radius: 80 * u },
+          ]),
       { x: width * 0.945, y: height * 0.17, radius: 112 * u },
       { x: width * 1.01, y: height * 0.02, radius: 120 * u },
       { x: width * 1.01, y: height * 0.8, radius: 128 * u },
@@ -40,8 +46,8 @@ export function arrange(width: number, height: number): { homes: Circle[]; layou
       places: {
         monitor: short ? { x: width * 0.925, y: height * 0.8, scale: 0.8 * u } : { x: width * 0.85, y: height * 0.785, scale: 1.02 * u },
         ctrl: { x: width * 0.075, y: height * 0.8, scale: 1.05 * u },
-        c: { x: width * 0.165, y: height * 0.9, scale: 1.0 * u },
-        cursor: { x: width * 0.052, y: height * 0.5, scale: 0.9 * u },
+        c: { x: width * (intro ? 0.145 : 0.165), y: height * (intro ? 0.93 : 0.9), scale: 1.0 * u },
+        cursor: intro ? { x: width * 0.63, y: height * 0.75, scale: 0.9 * u } : { x: width * 0.052, y: height * 0.5, scale: 0.9 * u },
         ...(short ? {} : { chip: { x: width * 0.705, y: height * 0.93, scale: 0.72 * u } }),
       },
       cable: { x: width * 0.955, length: height * 0.3, scale: 1.0 * u },

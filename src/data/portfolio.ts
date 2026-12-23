@@ -1,8 +1,14 @@
 export const profile = {
   name: "Shyam James",
   jobs: [
-    { title: "Jr Software Developer Intern", place: "Software Division, Rajagiri College of Social Sciences" },
-    { title: "Full Stack Developer", place: "RLabz" },
+    { title: "Jr Software Developer Intern", place: "Rajagiri College of Social Sciences", since: "Dec 2026" },
+    { title: "Full Stack Developer", place: "RLabz", since: "Dec 2025" },
+  ],
+  /** Beside the name on wide screens. */
+  intro: [
+    "I'm an MCA student who builds software, for work and for fun.",
+    "At work it's web apps like RAISE, which my college uses. For myself it's small Linux tools in Rust.",
+    "I also take photos.",
   ],
   tagline:
     "I build software that fixes an actual daily annoyance for actual people — like a platform a university now uses to evaluate exam scripts. I care less about the stack and more about whether the thing works when someone depends on it.",
@@ -58,21 +64,27 @@ export const skills = [
 export interface Project {
   id: "raise" | "setherd" | "twinsink";
   title: string;
+  /** A few words after its name in the terminal. */
+  note: string;
   subtitle?: string;
-  description: string;
+  /** One paragraph each. */
+  description: string[];
   tech: string[];
   link?: string;
   linkText?: string;
 }
 
-// Keep the RAISE text to what it is and who uses it.
+// Keep the RAISE text to what its public page says. How it works inside is confidential.
 export const projects: Project[] = [
   {
     id: "raise",
     title: "RAISE",
+    note: "exams at my college, end to end",
     subtitle: "Rajagiri Assessment and Intelligent Scoring Engine",
-    description:
-      "Exam answer scripts, evaluated on a computer instead of on paper. I built about half of it, and the college uses it today.",
+    description: [
+      "The platform for exams at my college, from administration and digital valuation to results, reports and audit. It's in use today.",
+      "I'm one of its two developers. I took part in the whole life cycle: system design, database, interface, code, testing and launch.",
+    ],
     tech: ["Django", "PostgreSQL"],
     link: "https://raise.rajagiri.edu/about/",
     linkText: "About RAISE",
@@ -80,8 +92,11 @@ export const projects: Project[] = [
   {
     id: "twinsink",
     title: "TwinSink",
-    description:
-      "Plays your computer's sound on two devices at once, like speakers and Bluetooth headphones, and delays one so both stay in step. It runs quietly in the background on Linux, no window needed.",
+    note: "one sound, two devices",
+    description: [
+      "Plays your computer's sound on two devices at once, like speakers and Bluetooth headphones, and delays one so both stay in step.",
+      "Each device has its own volume, mute and delay. Both can play the same sound, or one takes the left side and the other the right. If a headset drops out, it reconnects by itself. Runs in the background on Linux, with a command line, a terminal screen and a window to control it.",
+    ],
     tech: ["Rust", "PipeWire"],
     link: "https://github.com/shyamjames/twinsink",
     linkText: "See TwinSink on GitHub",
@@ -89,8 +104,11 @@ export const projects: Project[] = [
   {
     id: "setherd",
     title: "setherd",
-    description:
-      "Starts everything a project needs to run, like a web server, a frontend and a worker, as one group. Close it and nothing is left running. On Linux, from the command line, a terminal screen or its own window.",
+    note: "a project's servers, as one group",
+    description: [
+      "Starts everything a project needs to run, like a web server, a frontend and a worker, as one group. Close it and nothing is left running.",
+      "Start, stop or restart each process on its own, or pick several and handle them as a batch when a project has a lot to run. On Linux, from the command line, a terminal screen or its own window.",
+    ],
     tech: ["Rust"],
   },
 ];

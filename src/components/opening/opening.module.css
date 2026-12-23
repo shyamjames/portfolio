@@ -1,12 +1,16 @@
 .stage {
   --edge: clamp(1.25rem, 3.2vw, 3rem);
-  --size: max(5rem, min(20.5vw, (100svh - 17rem) / 1.85));
+  --size: max(5rem, min(20.5vw, (100svh - 18.5rem) / 1.85));
   /* The name, jobs and button sit together in the height left under the links. */
   --inset: max(var(--edge), (100% - var(--size) * 3.4) / 2);
-  --name-top: calc(4rem + (100svh - 15.25rem - var(--size) * 1.42) / 2);
+  --gutter: 1.75rem;
+  /* A grey that shows on the page and on the ink. */
+  --both: #807d7b;
+  --name-top: calc(4rem + (100svh - 16.75rem - var(--size) * 1.42) / 2);
   --line-top: calc(var(--name-top) + var(--size) * 1.42 + 1rem);
   position: relative;
-  isolation: isolate;
+  /* The first project waits underneath. */
+  z-index: 1;
   height: 100svh;
   min-height: 22rem;
   overflow: hidden;
@@ -86,17 +90,93 @@
   text-wrap: balance;
 }
 
-.line > span {
+.jobs {
+  max-width: none;
+  padding: 0;
+  list-style: none;
+}
+
+.jobs li {
+  position: relative;
+}
+
+.jobs li + li {
+  margin-top: 0.55em;
+}
+
+.jobs span,
+.jobs em {
   display: block;
+  width: fit-content;
+  line-height: 1.2;
 }
 
-/* A workplace moves to the next line as one piece, and only if it has to. */
-.line > span > span {
-  display: inline-block;
+.jobs span {
+  font-weight: 700;
 }
 
-.line > span + span {
-  margin-top: 0.4em;
+.jobs em {
+  font-family: var(--font-italic), var(--font-text), sans-serif;
+  font-size: 1.08em;
+  font-weight: 500;
+}
+
+/* A quiet note on the other side of the line. */
+.jobs small {
+  position: absolute;
+  top: 0.32em;
+  right: calc(100% + var(--gutter) + 1.1rem);
+  color: #6b6866;
+  --inked: #a3a09e;
+  font-size: max(0.8125rem, 0.75em);
+  font-weight: 500;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+/* The ink draws its own dots here. These only show without it. */
+.jobs i {
+  position: absolute;
+  top: 0.2em;
+  left: calc(var(--gutter) * -1 - 0.35em);
+  width: 0.7em;
+  height: 0.7em;
+  border-radius: 50%;
+  background: currentColor;
+  visibility: hidden;
+}
+
+.intro {
+  position: absolute;
+  top: var(--name-top);
+  left: calc(var(--inset) + var(--size) * 3.4 + 5vw);
+  display: none;
+  width: min(24vw, 28rem);
+  font-size: clamp(1.0625rem, 1.55vw, 1.625rem);
+  font-weight: 450;
+  line-height: 1.35;
+}
+
+.intro p {
+  margin: 0;
+}
+
+.intro p + p {
+  margin-top: 0.7em;
+}
+
+.whoami {
+  font-family: ui-monospace, "JetBrains Mono", "DejaVu Sans Mono", monospace;
+  font-size: 0.72em;
+}
+
+.whoami span:first-child {
+  color: #6b6866;
+  --inked: #a3a09e;
+}
+
+.inside .whoami span:first-child {
+  color: var(--inked);
 }
 
 .canvas {
@@ -107,14 +187,30 @@
   pointer-events: none;
 }
 
-/* White in difference mode reads black on paper and white on ink. */
+/* Each of these exists three times in the same spot: on the page, inside the ink, and see-through on top to press. */
 .top,
 .controls {
   position: absolute;
   left: var(--edge);
   right: var(--edge);
-  color: #fff;
-  mix-blend-mode: difference;
+}
+
+.stage > .top,
+.stage > .intro,
+.stage > .intro span,
+.stage > .controls {
+  color: transparent;
+}
+
+.intro a {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-decoration-color: var(--both);
+  text-underline-offset: 0.2em;
+}
+
+.intro a:hover {
+  text-decoration-thickness: 4px;
 }
 
 .top {
@@ -124,11 +220,16 @@
   gap: 1rem;
 }
 
+.stage > .top {
+  justify-content: flex-end;
+}
+
 .top p {
   margin: 0;
 }
 
-.top nav {
+.top nav,
+.links {
   display: flex;
   gap: clamp(1rem, 2vw, 1.75rem);
   /* Leaves room for the hanging cable. */
@@ -140,6 +241,7 @@
   margin-block: -0.6rem;
   text-underline-offset: 0.25em;
   text-decoration-thickness: 2px;
+  text-decoration-color: var(--both);
 }
 
 .top a:hover {
@@ -147,7 +249,7 @@
 }
 
 .controls {
-  top: calc(var(--line-top) + 7.25rem);
+  top: calc(var(--line-top) + 9rem);
   left: calc(100% - var(--inset) - var(--size) * 2.52);
   right: auto;
   display: flex;
@@ -155,38 +257,49 @@
   gap: 1rem;
 }
 
-.controls button {
+.button {
+  display: grid;
   flex: none;
+  place-items: center;
+  /* Both labels get the same shape. */
+  min-width: 7.75rem;
   min-height: 3rem;
   padding: 0.25rem 1.5rem 0;
   border: 0;
   border-radius: 999px;
-  background: #fff;
-  color: #000;
+  background: var(--ink);
+  color: var(--paper);
   font: inherit;
   font-size: 1.125rem;
   font-weight: 700;
+}
+
+.inside .button {
+  background: var(--paper);
+  color: var(--ink);
+}
+
+button.button {
+  background: none;
+  color: transparent;
   cursor: pointer;
-  transition: transform 160ms ease-out;
 }
 
-.controls button:hover {
-  transform: scale(1.05);
-}
-
-.controls button:active {
-  transform: scale(0.96);
+@media (hover: hover) {
+  button.button:hover {
+    outline: 2px solid var(--both);
+    outline-offset: 3px;
+  }
 }
 
 .stage a:focus-visible,
-.controls button:focus-visible {
-  outline: 3px solid #fff;
+button.button:focus-visible {
+  outline: 3px solid var(--both);
   outline-offset: 4px;
-  border-radius: 4px;
 }
 
-.controls button:focus-visible {
-  border-radius: 999px;
+.stage a:focus-visible {
+  border-radius: 4px;
 }
 
 .hint {
@@ -207,18 +320,25 @@
   }
 }
 
-.stage[data-side="ink"] .hint {
-  visibility: hidden;
-}
-
 /* Without WebGL the button swaps the two sides. */
 .stage[data-webgl="off"] .canvas,
 .stage[data-webgl="off"] .hint {
   display: none;
 }
 
-.stage[data-webgl="off"][data-side="ink"] .inside {
+.stage[data-webgl="off"][data-side="ink"] .inside,
+.stage[data-webgl="off"] .jobs i {
   visibility: visible;
+}
+
+.stage[data-webgl="off"] .jobs li:first-child i::after {
+  position: absolute;
+  top: 50%;
+  left: calc(50% - 1.5px);
+  width: 3px;
+  height: 100svh;
+  background: currentColor;
+  content: "";
 }
 
 .spoken {
@@ -243,7 +363,8 @@
     width: calc(var(--size) * 3.25);
   }
 
-  .top nav {
+  .top nav,
+  .links {
     margin-right: 0;
   }
 
@@ -254,8 +375,29 @@
   .line {
     left: var(--edge);
     right: var(--edge);
-    max-width: 19em;
-    font-size: clamp(1.0625rem, 4.4vw, 1.625rem);
+    font-size: clamp(0.875rem, 4.4vw, 1.625rem);
+  }
+
+  .jobs {
+    left: calc(var(--edge) + var(--gutter));
+  }
+
+  /* No room beside the line, so the dates follow the titles. */
+  .jobs li {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    column-gap: 0.6em;
+    align-items: baseline;
+  }
+
+  .jobs em {
+    grid-area: 2 / 1 / auto / span 2;
+  }
+
+  .jobs small {
+    position: static;
+    grid-area: 1 / 2;
+    font-size: max(0.75rem, 0.72em);
   }
 
   .top {
@@ -265,22 +407,83 @@
 
   /* Muted on both sides of the ink. */
   .top p {
-    color: #8c8c8c;
+    color: #6b6866;
+    --inked: #8f8c8a;
   }
 
-  /* Under the job titles, clear of the ink at the bottom. */
+  .inside .top p {
+    color: var(--inked);
+  }
+
+  /* Down in the pool, where the ink flips its colours. */
   .controls {
-    top: calc(var(--line-top) + clamp(1.0625rem, 4.4vw, 1.625rem) * 7);
+    top: auto;
+    bottom: 1.5rem;
     left: var(--edge);
+  }
+}
+
+/* The narrowest phones: keep each title and its date on one line. */
+@media (max-width: 345px) {
+  .jobs {
+    font-size: 0.8rem;
+  }
+
+  .jobs small {
+    font-size: 0.7rem;
+  }
+
+  .controls {
+    gap: 0.6rem;
+  }
+
+  .hint {
+    font-size: 0.875rem;
+  }
+}
+
+/* With room to spare the name moves to the upper left, and a few words sit beside it. */
+@media (min-aspect-ratio: 4 / 5) and (min-width: 60rem) and (min-height: 27.01rem) {
+  .stage {
+    --size: max(5rem, min(14vw, (100svh - 18.5rem) / 1.75));
+    --inset: max(var(--edge), 6.5vw);
+    --name-top: calc(4rem + (100svh - 16.75rem - var(--size) * 1.42) * 0.36);
+  }
+
+  .name {
+    right: auto;
+    width: calc(var(--size) * 3.4);
+  }
+
+  .line,
+  .controls {
+    left: calc(var(--inset) + var(--size) * 0.88);
+  }
+
+  .intro {
+    display: block;
+  }
+}
+
+/* Phones on their side. */
+@media (max-height: 27rem) and (min-aspect-ratio: 4 / 5) {
+  .stage {
+    --size: 5rem;
+    --name-top: 3.75rem;
+    --line-top: calc(var(--name-top) + var(--size) * 1.42 + 0.6rem);
+  }
+
+  .line {
+    font-size: 1rem;
+  }
+
+  .controls {
+    top: calc(var(--line-top) + 6.1rem);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .hint {
     display: none;
-  }
-
-  .controls button {
-    transition: none;
   }
 }

@@ -1,6 +1,7 @@
 import { INK, PAPER, clamp, disc, hatch, lerp, liquid, lively, out, part, pop, rounded, shape, smooth, type Draw } from "../pen";
 
-// One sound, two devices. Drawn on ink. Bluetooth runs late, so the speakers wait until both beats line up.
+// One sound, two devices. Drawn on ink. Bluetooth runs late, so the speakers wait until both beats
+// line up. Then only the speakers get quieter.
 
 type Point = { x: number; y: number };
 
@@ -111,14 +112,15 @@ export const twinsink: Draw = (ctx, box, p, time, size) => {
   const incoming = part(p, 0, 0.2);
   const split = smooth(part(p, 0.2, 0.42));
   const born = [pop(part(p, 0.34, 0.45)), pop(part(p, 0.39, 0.5))];
-  const sync = smooth(part(p, 0.6, 0.78));
+  const sync = smooth(part(p, 0.58, 0.72));
+  const gain = [lerp(1, 0.35, smooth(part(p, 0.85, 0.95))), 1];
 
   const spacing = 330 * u;
   const travel = time * 0.62;
   const late = 0.34;
   const lag = [late * sync, late];
 
-  const bars = (points: { x: number; y: number; a: number }[], shown: number, start: number, delay: number, open = 1) => {
+  const bars = (points: { x: number; y: number; a: number }[], shown: number, start: number, delay: number, open = 1, volume = 1) => {
     ctx.strokeStyle = PAPER;
     ctx.lineWidth = 6.4 * u;
     ctx.lineCap = "round";
@@ -126,7 +128,7 @@ export const twinsink: Draw = (ctx, box, p, time, size) => {
     const count = Math.floor(points.length * shown);
     for (let i = 0; i < count; i++) {
       const q = points[i];
-      const loud = beat((start + i * step) / spacing - travel + delay);
+      const loud = volume * beat((start + i * step) / spacing - travel + delay);
       // Quiet where it leaves the drop, so the two branches never tangle.
       const edge = Math.min(1, (count - i) / 5, Math.max(0, (i * step) / (130 * u) - open));
       const half = (2 + (wide ? 34 : 28) * loud) * u * edge;
@@ -146,8 +148,8 @@ export const twinsink: Draw = (ctx, box, p, time, size) => {
     const end = wide ? { x: device.x - 128 * u, y: device.y } : { x: device.x, y: device.y - 128 * u };
     const bend = wide ? { x: lerp(hub.x, end.x, 0.62), y: end.y } : { x: end.x, y: end.y };
     const path = route(hub, bend, end, step, !wide);
-    bars(path, split, 0, lag[i], wide ? 0.35 : 0.7);
-    levels[i] = split >= 1 ? clamp(beat((path.length * step) / spacing - travel + lag[i])) : 0;
+    bars(path, split, 0, lag[i], wide ? 0.35 : 0.7, gain[i]);
+    levels[i] = split >= 1 ? gain[i] * clamp(beat((path.length * step) / spacing - travel + lag[i])) : 0;
   });
 
   // The hub is one drop.
@@ -161,20 +163,21 @@ export const twinsink: Draw = (ctx, box, p, time, size) => {
     ripples(ctx, devices[1].x, devices[1].y, 124 * u, levels[1] * born[1], u);
   }
 
-  // The delay control for the speakers.
-  const control = part(p, 0.5, 0.58);
+  // One control at a time: the delay of the speakers, then their volume.
+  const second = p > 0.785;
+  const control = second ? pop(part(p, 0.785, 0.845)) : pop(part(p, 0.5, 0.58)) * (1 - smooth(part(p, 0.765, 0.785)));
   if (control > 0) {
     const length = (wide ? 250 : 190) * u;
     ctx.save();
     if (wide) ctx.translate(lerp(hub.x, devices[0].x, 0.56), hub.y);
     else ctx.translate(hub.x, devices[0].y + 172 * u);
-    ctx.scale(pop(control), pop(control));
+    ctx.scale(control, control);
     ctx.translate(-length / 2, 0);
     ctx.fillStyle = PAPER;
     ctx.font = `650 ${Math.max(13, 21 * u)}px ${font}`;
     ctx.textBaseline = "middle";
     ctx.textAlign = "left";
-    ctx.fillText(sync < 1 ? "Delay speakers" : "In sync", 0, -19 * u);
+    ctx.fillText(second ? "Speaker volume" : sync < 1 ? "Speaker delay" : "In sync", 0, -19 * u);
     ctx.lineWidth = 6 * u;
     ctx.lineCap = "round";
     ctx.strokeStyle = "#5a5858";
@@ -182,7 +185,7 @@ export const twinsink: Draw = (ctx, box, p, time, size) => {
     ctx.moveTo(0, 14 * u);
     ctx.lineTo(length, 14 * u);
     ctx.stroke();
-    const knob = lerp(0.06, 0.62, sync) * length;
+    const knob = (second ? lerp(0.94, 0.33, smooth(part(p, 0.85, 0.95))) : lerp(0.06, 0.62, sync)) * length;
     ctx.strokeStyle = PAPER;
     ctx.beginPath();
     ctx.moveTo(0, 14 * u);

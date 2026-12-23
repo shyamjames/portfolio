@@ -25,8 +25,8 @@ export default function Door() {
     const paint = (p: number, time: number) => {
       ctx.clearRect(0, 0, w, h);
       const cx = w / 2;
-      const cy = h * 0.53;
-      const r = Math.min(w * 0.4, h * 0.38);
+      const cy = h / 2;
+      const r = Math.min(w * 0.4, h * 0.43);
       const open = pop(part(p, 0.1, 0.6));
       const hole: Drop[] = lively(cx, cy, r * 0.95 * open, time * 0.8, 1);
       // Smaller drops around the rim, as if the ink had just landed.
@@ -89,7 +89,7 @@ export default function Door() {
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || prefersStill().matches) return;
     event.preventDefault();
     const box = canvasRef.current!.getBoundingClientRect();
-    setDive({ x: box.left + box.width / 2, y: box.top + box.height * 0.53 });
+    setDive({ x: box.left + box.width / 2, y: box.top + box.height / 2 });
     // The ink covers the page first, then the gallery opens out of it.
     setTimeout(() => router.push("/gallery"), 480);
   }

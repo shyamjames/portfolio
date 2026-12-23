@@ -109,9 +109,11 @@ export const raise: Draw = (ctx, box, p, time, size) => {
   const rest = wide ? { x: box.x + box.w * 0.2, y: box.y + box.h * 0.46 } : { x: box.x + box.w * 0.25, y: box.y + box.h * 0.3 };
   const paperScale = (wide ? 1.35 : 0.82) * u;
   const enter = out(part(p, 0, 0.16));
+  // From above, or from the side where the text is above.
+  const start = wide ? { x: rest.x - size.w * 0.12, y: -HEIGHT * paperScale } : { x: -WIDTH * paperScale, y: rest.y };
   const sheet = {
-    x: lerp(rest.x - size.w * 0.12, rest.x, enter),
-    y: lerp(-HEIGHT * paperScale, rest.y, enter) + Math.sin(time * 1.1) * 4 * u,
+    x: lerp(start.x, rest.x, enter),
+    y: lerp(start.y, rest.y, enter) + Math.sin(time * 1.1) * 4 * u,
     angle: lerp(0.9, -0.1, enter) + Math.sin(time * 0.8) * 0.012,
   };
 

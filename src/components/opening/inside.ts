@@ -91,6 +91,10 @@ function linesOf(element: HTMLElement) {
   return lines;
 }
 
+/**
+ * Prints every `data-print` element in white, or in the colour its `--inked` names. With
+ * `data-print="box"` the shape is white and the words in it black.
+ */
 export function paintInside(canvas: HTMLCanvasElement, stage: HTMLElement, side: HTMLElement, scale: number) {
   const bounds = stage.getBoundingClientRect();
   canvas.width = Math.round(bounds.width * scale);
@@ -108,15 +112,23 @@ export function paintInside(canvas: HTMLCanvasElement, stage: HTMLElement, side:
 
   for (const element of side.querySelectorAll<HTMLElement>("[data-print]")) {
     const style = getComputedStyle(element);
-    ctx.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+    ctx.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
     ctx.letterSpacing = style.letterSpacing === "normal" ? "0px" : style.letterSpacing;
     ctx.textBaseline = "alphabetic";
+    const boxed = element.dataset.print === "box";
+    if (boxed) {
+      const box = element.getBoundingClientRect();
+      ctx.fillStyle = PAPER;
+      ctx.beginPath();
+      ctx.roundRect(box.left - bounds.left, box.top - bounds.top, box.width, box.height, box.height / 2);
+      ctx.fill();
+    }
     for (const line of linesOf(element)) {
       const text = line.text.trimEnd();
       const metrics = ctx.measureText(text);
       const x = line.x - bounds.left;
       const y = line.top - bounds.top;
-      ctx.fillStyle = PAPER;
+      ctx.fillStyle = boxed ? INK : style.getPropertyValue("--inked").trim() || PAPER;
       ctx.fillText(text, x, y + metrics.fontBoundingBoxAscent);
     }
   }

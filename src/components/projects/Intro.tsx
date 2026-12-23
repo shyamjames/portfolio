@@ -7,7 +7,7 @@ import styles from "./projects.module.css";
 
 const LINES = ["Explore", "my projects"];
 
-/** The heading arrives letter by letter as it is scrolled into view. */
+/** The heading arrives letter by letter as it is scrolled into view, then the command beside it runs. */
 export default function Intro({ children }: { children: React.ReactNode }) {
   const sectionRef = useRef<HTMLDivElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -15,6 +15,8 @@ export default function Intro({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     const heading = headingRef.current!;
     const letters = [...heading.querySelectorAll<HTMLElement>("[data-letter]")];
+    const typed = sectionRef.current!.querySelector<HTMLElement>("[data-typed]")!;
+    const lines = [...sectionRef.current!.querySelectorAll<HTMLElement>("[data-line]")];
     const motion = prefersStill();
     let shown = 0;
     const paint = (p: number) => {
@@ -22,6 +24,9 @@ export default function Intro({ children }: { children: React.ReactNode }) {
         const t = part(p, (i / letters.length) * 0.62, (i / letters.length) * 0.62 + 0.38);
         letter.style.transform = `translateY(${((1 - out(t)) * 0.7).toFixed(3)}em) scale(${Math.max(0, pop(t)).toFixed(3)})`;
       });
+      const count = typed.textContent!.length;
+      typed.style.clipPath = `inset(0 ${100 - (Math.round(part(p, 0.4, 0.68) * count) / count) * 100}% 0 0)`;
+      lines.forEach((line, i) => (line.style.opacity = p > 0.74 + i * 0.05 ? "1" : "0"));
     };
     if (!motion.matches) paint(0);
     const stop = animate(sectionRef.current!, (dt) => {
@@ -34,6 +39,8 @@ export default function Intro({ children }: { children: React.ReactNode }) {
     return () => {
       stop();
       letters.forEach((letter) => letter.style.removeProperty("transform"));
+      typed.style.removeProperty("clip-path");
+      lines.forEach((line) => line.style.removeProperty("opacity"));
     };
   }, []);
 
@@ -52,7 +59,7 @@ export default function Intro({ children }: { children: React.ReactNode }) {
           </span>
         ))}
       </h2>
-      {children}
+      <div>{children}</div>
     </div>
   );
 }

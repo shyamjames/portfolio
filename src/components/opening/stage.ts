@@ -3,6 +3,7 @@ import { Fluid, type Circle, type Stroke } from "./fluid";
 import { paintInside } from "./inside";
 import { arrange } from "./layout";
 import { Objects, type Grip } from "./objects";
+import { Thread } from "./thread";
 
 export interface StageElements {
   stage: HTMLElement;
@@ -38,10 +39,11 @@ export async function startStage(elements: StageElements): Promise<Stage | null>
   const line = side.querySelector<HTMLElement>("p") ?? side;
   const fontOf = (e: HTMLElement) => {
     const s = getComputedStyle(e);
-    return `${s.fontWeight} 40px ${s.fontFamily}`;
+    return `${s.fontStyle} ${s.fontWeight} 40px ${s.fontFamily}`;
   };
   // The generated fallback face needs a local Arial, which Linux and Android don't have, so one may fail.
-  await Promise.allSettled([document.fonts.load(fontOf(letter)), document.fonts.load(fontOf(line))]);
+  const printed = [...stage.querySelectorAll<HTMLElement>("[data-print]")];
+  await Promise.allSettled([...new Set(printed.map(fontOf))].map((font) => document.fonts.load(font)));
   if (signal.aborted) return null;
 
   let renderer: THREE.WebGLRenderer;
@@ -61,6 +63,7 @@ export async function startStage(elements: StageElements): Promise<Stage | null>
   const still = window.matchMedia("(prefers-reduced-motion: reduce)");
   const fluid = new Fluid(renderer);
   const objects = new Objects(getComputedStyle(line).fontFamily);
+  const thread = new Thread();
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, -1000, 1000);
   const prints = [paper, side].map((source) => {
     const canvas = document.createElement("canvas");
@@ -114,6 +117,23 @@ export async function startStage(elements: StageElements): Promise<Stage | null>
     }));
   }
 
+  /** Runs the line past the dots beside the jobs and down into the ink. */
+  function hangThread(box: DOMRect, dots: DOMRect[]) {
+    if (!dots.length) return;
+    const x = dots[0].left + dots[0].width / 2 - box.left;
+    const inked = (y: number) => homes.reduce((sum, h) => sum + (h.radius * h.radius) / ((x - h.x) ** 2 + (y - h.y) ** 2 + 1), 0) >= 1;
+    let surface = height;
+    while (surface > 0 && inked(surface)) surface -= 2;
+    const stops = dots.map((dot) => dot.top + dot.height / 2 - box.top);
+    const room = surface - stops[stops.length - 1];
+    const neck = Math.min(150, room * 0.7);
+    thread.place(x, stops, dots[0].width / 2, surface, surface - neck * 0.6);
+    fluid.setNeck(x, surface, neck, Math.min(14, room * 0.12));
+    if (still.matches) thread.settle();
+    else thread.update(0, time, age, pointer);
+    fluid.growNeck(thread.risen);
+  }
+
   function resize() {
     const box = stage.getBoundingClientRect();
     if (!box.width || !box.height) return;
@@ -128,12 +148,15 @@ export async function startStage(elements: StageElements): Promise<Stage | null>
     camera.bottom = -height / 2;
     camera.updateProjectionMatrix();
 
-    const plan = arrange(width, height);
+    const dots = [...paper.querySelectorAll("[data-dot]")].map((dot) => dot.getBoundingClientRect());
+    const intro = paper.querySelector<HTMLElement>("[data-intro]")?.offsetWidth ?? 0;
+    const plan = arrange(width, height, intro > 0, dots.length ? dots[0].left + dots[0].width / 2 - box.left : width * 0.3);
     homes = plan.homes;
     objects.place(plan.layout);
     pointer.x = pointer.lastX = width / 2;
     pointer.y = pointer.lastY = height / 2;
     fluid.resize(width, height, LEVELS[level].texel);
+    hangThread(box, dots);
     if (full || still.matches || time > 0) fluid.settle(movingHomes(), full);
 
     for (const print of prints) {
@@ -155,7 +178,7 @@ export async function startStage(elements: StageElements): Promise<Stage | null>
     renderer.setRenderTarget(null);
     renderer.clear();
     const radius = turned > 0 ? diagonal() * Math.pow(turned, 1.8) : -10;
-    fluid.compose(prints[0].texture, prints[1].texture, { ...turnFrom, radius });
+    fluid.compose(prints[0].texture, prints[1].texture, { ...turnFrom, radius }, thread);
     renderer.clearDepth();
     renderer.render(objects.scene, camera);
   }
@@ -224,7 +247,7 @@ export async function startStage(elements: StageElements): Promise<Stage | null>
     const dt = Math.min(elapsed, 1 / 30);
 
     const idle = (now - lastInput) / 1000;
-    const busy = flood || drain || burst || demo || pointer.pouring || grip;
+    const busy = flood || drain || burst || demo || pointer.pouring || grip || thread.moving;
     const target = idle > REST_AFTER && !busy ? 0 : 1;
     calm += (target - calm) * Math.min(1, dt * 0.9);
     time += dt * calm;
@@ -247,6 +270,7 @@ export async function startStage(elements: StageElements): Promise<Stage | null>
       drain.t += dt / 1.25;
       drain.radius = diagonal() * 1.12 * Math.pow(Math.max(0, 1 - drain.t), 1.5);
     }
+    fluid.growNeck(thread.risen);
     fluid.step(dt, { stroke, burst: source, homes: movingHomes(), flood, drain, full });
     if (flood && flood.t >= 1) flood = null;
     if (drain && drain.t >= 1) drain = null;
@@ -254,6 +278,7 @@ export async function startStage(elements: StageElements): Promise<Stage | null>
     turned = full && !flood ? Math.min(1, turned + dt / 0.7) : Math.max(0, turned - dt / 0.3);
 
     objects.update(dt, time, calm, pointer);
+    thread.update(dt, time, age, pointer);
     draw();
 
     // Nothing left to see: stop until the next input.
@@ -379,6 +404,8 @@ export async function startStage(elements: StageElements): Promise<Stage | null>
   const onMotionChange = () => {
     turned = full ? 1 : 0;
     fluid.settle(movingHomes(), full);
+    if (still.matches) thread.settle();
+    fluid.growNeck(thread.risen);
     draw();
     wake();
   };

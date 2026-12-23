@@ -1,6 +1,7 @@
 // All positions are CSS pixels with y pointing up. Velocities are CSS pixels per second.
 
 export const MAX_HOMES = 8;
+export const MAX_BEADS = 4;
 
 export const quadVertex = /* glsl */ `
 in vec3 position;
@@ -28,8 +29,11 @@ float strokeDistance(vec2 p) {
 
 const homes = /* glsl */ `
 uniform vec3 uHomes[${MAX_HOMES}];
+uniform vec4 uNeck;        // x, top, length, width: where the line beside the jobs widens into its pool
 float homeField(vec2 p) {
-  float f = 0.0;
+  float t = clamp((uNeck.y - p.y) / max(uNeck.z, 1.0), 0.0, 1.0);
+  float w = uNeck.w * t * t;
+  float f = w * w / ((p.x - uNeck.x) * (p.x - uNeck.x) + 1.0);
   for (int i = 0; i < ${MAX_HOMES}; i++) {
     vec2 d = p - uHomes[i].xy;
     f += uHomes[i].z * uHomes[i].z / (dot(d, d) + 1.0);
@@ -201,11 +205,35 @@ void main() {
   outColor = vec4(u, 0.0, 0.0, 1.0);
 }`;
 
-/** Draws the ink with whatever is printed on its inside. A widening circle swaps one print for the other. */
+/**
+ * Draws the ink with whatever is printed on its inside. A widening circle swaps one print for the other.
+ * The line beside the jobs is too thin for the liquid, so it is drawn here, under the ink.
+ */
 export const composeFragment = head + /* glsl */ `
 uniform sampler2D uInk, uPlain, uTurned;
 uniform vec2 uInkSize;
 uniform vec3 uTurn;        // x, y, radius
+uniform vec3 uThread;      // x, upper end, half width (0: none)
+uniform vec4 uPluck;       // upper hold, lower hold, height of the pull, distance
+uniform vec2 uBeads[${MAX_BEADS}]; // height, radius (0: none)
+float bend(float y) {
+  float t = y > uPluck.z ? (uPluck.x - y) / (uPluck.x - uPluck.z) : (y - uPluck.y) / (uPluck.z - uPluck.y);
+  return uPluck.w * sin(1.5708 * clamp(t, 0.0, 1.0));
+}
+/** Joins two shapes the way drops do. */
+float join(float a, float b) {
+  float h = max(12.0 - abs(a - b), 0.0) / 12.0;
+  return min(a, b) - h * h * 3.0;
+}
+float threadDistance(vec2 p) {
+  float sway = bend(p.y);
+  float steep = bend(p.y + 1.0) - sway;
+  float d = length(vec2((p.x - uThread.x - sway) / sqrt(1.0 + steep * steep), max(p.y - uThread.y, 0.0))) - uThread.z;
+  for (int i = 0; i < ${MAX_BEADS}; i++) {
+    if (uBeads[i].y > 0.0) d = join(d, length(p - vec2(uThread.x + bend(uBeads[i].x), uBeads[i].x)) - uBeads[i].y);
+  }
+  return d;
+}
 float smoothInk(vec2 uv) {
   vec2 st = uv * uInkSize - 0.5;
   vec2 i = floor(st), f = st - i;
@@ -223,5 +251,7 @@ void main() {
   vec2 slope = vec2(dFdx(ink), dFdy(ink));
   float a = clamp(0.5 + (ink - 0.5) / max(length(slope), 1e-4), 0.0, 1.0);
   float turned = smoothstep(1.0, -1.0, length(vUv * uRes - uTurn.xy) - uTurn.z);
-  outColor = vec4(mix(texture(uPlain, vUv).rgb, texture(uTurned, vUv).rgb, turned) * a, a);
+  float line = 0.0;
+  if (uThread.z > 0.0) line = clamp(0.5 - threadDistance(vUv * uRes) / (dFdx(vUv.x) * uRes.x), 0.0, 1.0) * (1.0 - a);
+  outColor = vec4(mix(texture(uPlain, vUv).rgb, texture(uTurned, vUv).rgb, turned) * a + vec3(0.0235, 0.0196, 0.0235) * line, a + line);
 }`;

@@ -1,9 +1,12 @@
 .door {
+  position: relative;
   display: grid;
-  grid-template-columns: minmax(20rem, 40%) 1fr;
+  /* The same columns as setherd above, so the hole opens where its ink fell. */
+  grid-template-columns: 1fr minmax(20rem, 36%);
   align-items: center;
   column-gap: 2rem;
-  padding: 3rem var(--edge) calc(var(--spill) + 2rem);
+  /* The wave from the footer washes up to the hole. */
+  padding: 0 var(--edge) calc(var(--spill) * 0.6);
   overflow: hidden;
 }
 
@@ -44,7 +47,8 @@
 
 .hole {
   width: 100%;
-  height: clamp(20rem, 72svh, 40rem);
+  height: clamp(18rem, 56svh, 32rem);
+  order: -1;
 }
 
 .dive {
@@ -75,11 +79,16 @@
   }
 
   .hole {
-    height: min(100vw, 60svh);
+    height: min(88vw, 56svh);
+    order: 0;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .door {
+    padding-top: 2rem;
+  }
+
   .enter {
     transition: none;
   }

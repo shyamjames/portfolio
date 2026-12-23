@@ -1,5 +1,7 @@
 import * as THREE from "three";
+import type { Thread } from "./thread";
 import {
+  MAX_BEADS,
   MAX_HOMES,
   composeFragment,
   curlFragment,
@@ -83,6 +85,8 @@ export class Fluid {
   private triangle: THREE.Mesh<THREE.BufferGeometry, THREE.RawShaderMaterial>;
   private size = new THREE.Vector2(1, 1);
   private homes = Array.from({ length: MAX_HOMES }, () => new THREE.Vector3(-1e5, -1e5, 0));
+  private neck = { value: new THREE.Vector4(-1e5, 0, 1, 0) };
+  private neckWidth = 0;
   private velocity!: Swap;
   private pressure!: Swap;
   private ink!: Swap;
@@ -132,12 +136,15 @@ export class Fluid {
       project: pass(projectFragment, { uPressure: map(), uVelocity: map(), uTexel: this.grid, uCell: this.cell }),
       pour: pass(pourFragment, {
         uInk: map(), uVelocity: map(), uDt: number(), uStroke: this.stroke, uPourRadius: number(), uPourWet: number(),
-        uDrying: number(0.16), uSoft: this.soft, uHomes: homes,
+        uDrying: number(0.16), uSoft: this.soft, uHomes: homes, uNeck: this.neck,
         uFlood: { value: new THREE.Vector3(0, 0, -1) }, uDrain: { value: new THREE.Vector3(0, 0, -1) },
       }),
-      tension: pass(tensionFragment, { uInk: map(), uTexel: this.inkTexel, uStep: number(1), uFull: number(), uHomes: homes }),
-      still: pass(stillFragment, { uFull: number(), uHomes: homes }),
-      compose: pass(composeFragment, { uInk: map(), uPlain: map(), uTurned: map(), uInkSize: this.inkSize, uTurn: { value: new THREE.Vector3(0, 0, -10) } }),
+      tension: pass(tensionFragment, { uInk: map(), uTexel: this.inkTexel, uStep: number(1), uFull: number(), uHomes: homes, uNeck: this.neck }),
+      still: pass(stillFragment, { uFull: number(), uHomes: homes, uNeck: this.neck }),
+      compose: pass(composeFragment, { uInk: map(), uPlain: map(), uTurned: map(), uInkSize: this.inkSize, uTurn: { value: new THREE.Vector3(0, 0, -10) },
+        uThread: { value: new THREE.Vector3() }, uPluck: { value: new THREE.Vector4(1, 0, 0.5, 0) },
+        uBeads: { value: Array.from({ length: MAX_BEADS }, () => new THREE.Vector2()) },
+      }),
     };
     this.triangle = new THREE.Mesh(geometry, this.passes.compose);
     this.triangle.frustumCulled = false;
@@ -168,6 +175,17 @@ export class Fluid {
       this.renderer.clear(true, false, false);
     }
     this.renderer.setRenderTarget(null);
+  }
+
+  /** Where the line beside the jobs widens into the ink below it. `surface` is where that ink begins. */
+  setNeck(x: number, surface: number, length: number, width: number) {
+    this.neck.value.set(x, this.size.y - surface + length, length, width);
+    this.neckWidth = width;
+  }
+
+  /** 0 to 1: how far the neck has risen out of the pool. */
+  growNeck(grown: number) {
+    this.neck.value.w = this.neckWidth * grown;
   }
 
   private setHomes(homes: Circle[]) {
@@ -263,12 +281,17 @@ export class Fluid {
   }
 
   /** `turn` is the circle inside which the ink shows its second print. */
-  compose(plain: THREE.Texture, turned: THREE.Texture, turn: Circle) {
-    const { uInk, uPlain, uTurned, uTurn } = this.passes.compose.uniforms;
+  compose(plain: THREE.Texture, turned: THREE.Texture, turn: Circle, thread: Thread) {
+    const { uInk, uPlain, uTurned, uTurn, uThread, uPluck, uBeads } = this.passes.compose.uniforms;
     uInk.value = this.ink.read.texture;
     uPlain.value = plain;
     uTurned.value = turned;
     uTurn.value.set(turn.x, this.size.y - turn.y, turn.radius);
+    const height = this.size.y;
+    const { from, to, at, amount } = thread.pluck;
+    uThread.value.set(thread.x, height - thread.tip, thread.half);
+    uPluck.value.set(height - from, height - to, height - at, amount);
+    uBeads.value.forEach((slot: THREE.Vector2, i: number) => slot.set(height - (thread.beads[i]?.y ?? 0), thread.beads[i]?.radius ?? 0));
     this.draw("compose", null);
   }
 
