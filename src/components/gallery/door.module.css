@@ -79,7 +79,8 @@
   }
 
   .hole {
-    height: min(88vw, 56svh);
+    /* Leaves room for the text above it, so the title stays in view when the page stops here. */
+    height: max(11rem, min(88vw, 56svh, 100svh - 19rem));
     order: 0;
   }
 }

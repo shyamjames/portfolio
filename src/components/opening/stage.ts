@@ -13,7 +13,7 @@ export interface StageElements {
   paper: HTMLElement;
   /** Hidden markup for what the ink says once it covers everything. */
   side: HTMLElement;
-  /** The letter that changes when everything is poured. */
+  /** The letter the first drop of ink runs over. */
   letter: HTMLElement;
   /** The button the big pour starts from. */
   tap: HTMLElement;
@@ -85,7 +85,7 @@ export async function startStage(elements: StageElements): Promise<Stage | null>
   let drain: (Circle & { t: number }) | null = null;
   /** 0: the ink shows the page. 1: it shows its own message. */
   let turned = 0;
-  /** Centre of the changing letter, and the dots beside the jobs, before the first scroll. */
+  /** Centre of the button, whose label changes, and the dots beside the jobs, before the first scroll. */
   let turnFrom = { x: 0, y: 0 };
   let dots = { x: 0, stops: [] as number[], radius: 0 };
   let burst: { x: number; y: number; t: number; seed: number } | null = null;
@@ -229,7 +229,7 @@ export async function startStage(elements: StageElements): Promise<Stage | null>
       print.texture.generateMipmaps = false;
       print.texture.minFilter = print.texture.magFilter = THREE.LinearFilter;
     }
-    const mark = letter.getBoundingClientRect();
+    const mark = tap.getBoundingClientRect();
     turnFrom = { x: mark.left + mark.width / 2 - box.left, y: mark.top + mark.height / 2 - box.top };
     travel.show();
     if (still.matches) settleObjects();
@@ -242,8 +242,8 @@ export async function startStage(elements: StageElements): Promise<Stage | null>
     renderer.setRenderTarget(null);
     renderer.clear();
     const radius = turned > 0 ? diagonal() * Math.pow(turned, 1.8) : -10;
-    const name = travel.moveOf("name");
-    fluid.compose(prints[0].texture, prints[1].texture, { x: turnFrom.x + name.x, y: turnFrom.y + name.y, radius }, thread, travel);
+    const row = travel.moveOf("controls");
+    fluid.compose(prints[0].texture, prints[1].texture, { x: turnFrom.x + row.x, y: turnFrom.y + row.y, radius }, thread, travel);
     renderer.clearDepth();
     renderer.render(objects.scene, camera);
   }
@@ -348,7 +348,7 @@ export async function startStage(elements: StageElements): Promise<Stage | null>
     fluid.step(dt, { stroke, burst: source, homes: movingHomes(), tide: movingTide(), left: leftBehind(), flood, drain, full });
     if (flood && flood.t >= 1) flood = null;
     if (drain && drain.t >= 1) drain = null;
-    // The name only changes once the whole screen is covered, and changes back before it drains.
+    // The label only changes once the whole screen is covered, and changes back before it drains.
     turned = full && !flood ? Math.min(1, turned + dt / 0.7) : Math.max(0, turned - dt / 0.3);
 
     objects.update(dt, time, calm, pointer);

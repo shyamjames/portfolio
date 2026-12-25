@@ -2,7 +2,7 @@
 
 export const MAX_HOMES = 8;
 export const MAX_BEADS = 4;
-export const MAX_PARTS = 4;
+export const MAX_PARTS = 3;
 
 export const quadVertex = /* glsl */ `
 in vec3 position;
@@ -228,6 +228,7 @@ export const composeFragment = head + /* glsl */ `
 uniform sampler2D uInk, uPlain, uTurned;
 uniform vec4 uPart[${MAX_PARTS}]; // where a moving part was painted: left, top, right, bottom, y pointing down
 uniform vec2 uMove[${MAX_PARTS}]; // and how far it has moved since
+uniform vec2 uRoof;        // the first part fades out above this: height, softness
 uniform vec4 uUncover;     // 1 for downwards, first pixel that shows, softness, strength
 uniform vec2 uInkSize;
 uniform vec3 uTurn;        // x, y, radius
@@ -260,7 +261,9 @@ float words(sampler2D print, vec2 p) {
   float v = light(print, p, 0);
   for (int i = 0; i < ${MAX_PARTS}; i++) {
     vec2 q = p - uMove[i];
-    if (q.x > uPart[i].x && q.y > uPart[i].y && q.x < uPart[i].z && q.y < uPart[i].w) v = max(v, light(print, q, 1));
+    if (q.x > uPart[i].x && q.y > uPart[i].y && q.x < uPart[i].z && q.y < uPart[i].w) {
+      v = max(v, light(print, q, 1) * (i == 0 ? clamp((p.y - uRoof.x) / uRoof.y, 0.0, 1.0) : 1.0));
+    }
   }
   float shown = uUncover.w * clamp((mix(p.x, p.y, uUncover.x) - uUncover.y) / uUncover.z, 0.0, 1.0);
   return max(v, light(print, p, 2) * shown);

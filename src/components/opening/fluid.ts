@@ -158,6 +158,7 @@ export class Fluid {
       compose: pass(composeFragment, { uInk: map(), uPlain: map(), uTurned: map(), uInkSize: this.inkSize, uTurn: { value: new THREE.Vector3(0, 0, -10) },
         uPart: { value: Array.from({ length: MAX_PARTS }, () => new THREE.Vector4()) },
         uMove: { value: Array.from({ length: MAX_PARTS }, () => new THREE.Vector2()) },
+        uRoof: { value: new THREE.Vector2(-1e4, 1) },
         uUncover: { value: new THREE.Vector4(0, 0, 1, 0) },
         uThread: { value: new THREE.Vector3() }, uPluck: { value: new THREE.Vector4(1, 0, 0.5, 0) },
         uBeads: { value: Array.from({ length: MAX_BEADS }, () => new THREE.Vector2()) },
@@ -301,15 +302,18 @@ export class Fluid {
 
   /** `turn` is the circle inside which the ink shows its second print. */
   compose(plain: THREE.Texture, turned: THREE.Texture, turn: Circle, thread: Thread, travel: Travel) {
-    const { uInk, uPlain, uTurned, uTurn, uThread, uPluck, uBeads, uPart, uMove, uUncover } = this.passes.compose.uniforms;
+    const { uInk, uPlain, uTurned, uTurn, uThread, uPluck, uBeads, uPart, uMove, uRoof, uUncover } = this.passes.compose.uniforms;
     PARTS.forEach((part, i) => {
       const { x, y, width, height } = travel.reach[part];
       // The letters of the name are a little larger than their box.
       const pad = part === "name" ? width * 0.03 : 6;
-      uPart.value[i].set(x - pad, y - Math.min(pad, 4), x + width + pad, y + height + Math.min(pad, 12));
+      // It must not reach the jobs, or their first line would move along with it.
+      const floor = part === "name" ? travel.start.jobs.y : Infinity;
+      uPart.value[i].set(x - pad, y - Math.min(pad, 4), x + width + pad, Math.min(floor, y + height + Math.min(pad, 12)));
       const move = travel.moveOf(part);
       uMove.value[i].set(move.x, move.y);
     });
+    uRoof.value.set(travel.roof.at, travel.roof.soft);
     const lid = travel.uncover();
     uUncover.value.set(lid.down ? 1 : 0, lid.at, lid.soft, lid.shown);
     uInk.value = this.ink.read.texture;

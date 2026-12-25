@@ -408,18 +408,20 @@
     font-size: 0.875em;
   }
 
+  /* Text and drawing share one screen, so the title stays in view from the moment the page stops. */
   .panel,
   [data-scene="setherd"] .panel,
   [data-scene="twinsink"] .panel {
-    grid-template: auto minmax(58svh, 1fr) / 1fr;
+    grid-template: auto minmax(9rem, 1fr) / 1fr;
     row-gap: 0.5rem;
-    padding-top: 2rem;
+    padding-top: clamp(1.25rem, 4svh, 2rem);
   }
 
   .copy,
   [data-scene="setherd"] .copy {
     align-self: start;
     order: 0;
+    font-size: clamp(0.9375rem, 2.2svh, 1.0625rem);
   }
 
   [data-scene="twinsink"] .copy {
@@ -428,7 +430,7 @@
   }
 
   .copy h3 {
-    font-size: clamp(2.75rem, 14vw, 5.5rem);
+    font-size: clamp(2.5rem, min(14vw, 7.5svh), 5.5rem);
   }
 
   .copy p {

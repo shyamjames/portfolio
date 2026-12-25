@@ -43,8 +43,8 @@ export default function Scene({ name, children }: { name: "raise" | "setherd" | 
     let size = { w: 0, h: 0 };
     let box = { x: 0, y: 0, w: 0, h: 0 };
     let shown = -1;
-    // On phones the text and the drawing are taller than the screen together. The text then
-    // scrolls away first, and the drawing starts once it is in full view.
+    // Text and drawing normally share the screen. Only where they can't, like on a very low
+    // screen, the text scrolls away first and the drawing starts once it is in full view.
     let over = 0;
     let shift = 0;
 
@@ -67,7 +67,9 @@ export default function Scene({ name, children }: { name: "raise" | "setherd" | 
       const outer = panel.getBoundingClientRect();
       const inner = art.getBoundingClientRect();
       const end = Math.max(art.offsetTop + art.offsetHeight, copy.offsetTop + copy.offsetHeight);
-      over = Math.max(0, end + parseFloat(getComputedStyle(panel).paddingBottom) - panel.clientHeight);
+      const extra = end + parseFloat(getComputedStyle(panel).paddingBottom) - panel.clientHeight;
+      // All of these are rounded, so a pixel or two mean nothing.
+      over = extra > 2 ? extra : 0;
       if (motion.matches) slide(0);
       const ratio = Math.min(window.devicePixelRatio || 1, 2);
       size = { w: outer.width, h: outer.height };

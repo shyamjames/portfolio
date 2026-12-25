@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type Ref } from "react";
 import Link from "next/link";
 import { galleryOpen } from "@/data/gallery";
 import { profile, projects } from "@/data/portfolio";
@@ -13,9 +13,8 @@ const UNDERNEATH = [
   { title: "Arch Linux,", place: "by the way." },
   { title: "Also Arch Linux,", place: "by the way." },
 ];
-/** Said above the name. Once everything is poured the name turns into a sentence of its own. */
+/** Said above the name. */
 const HELLO = "Hiii, I am";
-const HELLO_POURED = "Plot twist:";
 const POUR = "Pour it all";
 const DRAIN = "Drain it";
 
@@ -52,6 +51,20 @@ function Intro({ real }: { real?: boolean }) {
         <p key={words} data-print="">{real ? linked(words) : words}</p>
       ))}
     </div>
+  );
+}
+
+/** The name in big letters. `letter` is the one the first drop of ink runs over. */
+function Letters({ letter }: { letter?: Ref<HTMLSpanElement> }) {
+  return (
+    <>
+      <span aria-hidden="true" className={styles.hello} data-print="">{HELLO}</span>
+      <span aria-hidden="true" className={styles.first} data-print="">SHYAM</span>
+      <span aria-hidden="true" className={styles.last}>
+        <span ref={letter} className={styles.letter} data-print="">J</span>
+        <span data-print="">AMES</span>
+      </span>
+    </>
   );
 }
 
@@ -168,18 +181,12 @@ export default function Opening() {
     <section ref={homeRef} className={styles.home} data-home="" onFocus={(event) => travelRef.current?.reveal(event.target)}>
       <div ref={stageRef} className={styles.stage} data-side={side} data-webgl={webgl ? "on" : "off"}>
         <div ref={paperRef} className={styles.paper}>
-          <h1 className={styles.name} data-part="name">
-            <span className={styles.spoken}>Hi, I am {profile.name}</span>
-            <span aria-hidden="true" className={styles.hello} data-print="">{HELLO}</span>
-            <span aria-hidden="true" className={styles.first} data-print="">SHYAM</span>
-            <span aria-hidden="true" className={styles.last}>
-              <span ref={letterRef} className={styles.letter}>
-                <span data-print="">J</span>
-                <span className={styles.ghost}>T</span>
-              </span>
-              <span data-print="">AMES</span>
-            </span>
-          </h1>
+          <div className={styles.lid}>
+            <h1 className={styles.name} data-part="name">
+              <span className={styles.spoken}>Hi, I am {profile.name}</span>
+              <Letters letter={letterRef} />
+            </h1>
+          </div>
           <ol className={`${styles.line} ${styles.jobs}`} data-part="jobs" data-quiet="">
             {profile.jobs.map((job) => (
               <li key={job.place}>
@@ -190,23 +197,17 @@ export default function Opening() {
               </li>
             ))}
           </ol>
-          <p className={styles.spoken}>Shyam tames {UNDERNEATH[0].title} {UNDERNEATH[0].place}</p>
+          <p className={styles.spoken}>I use {UNDERNEATH[0].title} {UNDERNEATH[0].place}</p>
           <Intro />
           <Looks button={POUR} hint />
         </div>
 
         {/* What the ink says once it covers everything. The canvas copies it from here. */}
         <div ref={sideRef} className={styles.inside} aria-hidden="true">
-          <div className={styles.name} data-part="name">
-            <span className={styles.hello} data-print="">{HELLO_POURED}</span>
-            <span className={styles.first} data-print="">SHYAM</span>
-            <span className={styles.last}>
-              <span className={styles.letter}>
-                <span className={styles.ghost}>J</span>
-                <span data-print="">T</span>
-              </span>
-              <span data-print="">AMES</span>
-            </span>
+          <div className={styles.lid}>
+            <div className={styles.name} data-part="name">
+              <Letters />
+            </div>
           </div>
           {/* Any ink over the jobs shows this instead of them, not only a full pour. */}
           <ol className={`${styles.line} ${styles.jobs}`} data-part="jobs" data-quiet="">

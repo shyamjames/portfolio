@@ -1,8 +1,9 @@
 // Scrolling the home screen moves the name out of the way of a few words about its owner. On wide
-// screens it slides from the middle to the left, on phones it scrolls away. The page and the ink
-// both read their positions from here, so they never drift apart.
+// screens it slides from the middle to the left, on phones it leaves under the links, which stay
+// where they are. The page and the ink both read their positions from here, so they never drift apart.
 
-export const PARTS = ["top", "name", "jobs", "controls"] as const;
+/** Everything that can move. */
+export const PARTS = ["name", "jobs", "controls"] as const;
 export type Part = (typeof PARTS)[number];
 
 export interface Box {
@@ -34,7 +35,7 @@ const around = (boxes: Box[]): Box => {
 };
 
 export class Travel {
-  /** `side`: the name moves to the left. `up`: it scrolls away. `none`: there is no room for the words. */
+  /** `side`: the name moves to the left. `up`: it leaves under the links. `none`: there is no room for the words. */
   kind: "side" | "up" | "none" = "none";
   /** Where everything is before the first scroll. */
   readonly start = Object.fromEntries(PARTS.map((part) => [part, { x: 0, y: 0, width: 0, height: 0 }])) as Record<Part, Box>;
@@ -42,6 +43,9 @@ export class Travel {
   readonly reach = { ...this.start };
   /** Called whenever something has moved. */
   onMove: (() => void) | null = null;
+
+  /** On phones the name fades out below `at`, over `soft` pixels, so it never runs through the links. */
+  roof = { at: -1e4, soft: 1 };
 
   private end = Object.fromEntries(PARTS.map((part) => [part, HERE])) as Record<Part, Move>;
   private words: Box = this.start.name;
@@ -80,6 +84,7 @@ export class Travel {
     const words = stage.querySelector<HTMLElement>("[data-intro]")!;
     this.words = boxOf(words, bounds);
     this.kind = !words.offsetWidth ? "none" : bounds.width / bounds.height <= 0.8 ? "up" : "side";
+    this.roof = { at: -1e4, soft: 1 };
 
     if (this.kind === "side") {
       home.dataset.at = "end";
@@ -92,12 +97,20 @@ export class Travel {
       this.length = Math.min(stage.offsetHeight * MOVING.screens, (home.offsetHeight - stage.offsetHeight) * MOVING.share);
     } else if (this.kind === "up") {
       const { name } = this.start;
-      const lift = Math.round(name.y + name.height + 48);
-      this.end.name = this.end.top = { x: 0, y: -lift };
+      const links = boxOf(stage.querySelector('[data-part="top"]')!, bounds);
+      const at = links.y + links.height + 2;
+      // Before the first scroll the greeting is still clear of it.
+      this.roof = { at, soft: Math.min(18, Math.max(4, this.reach.name.y - at)) };
+      // Far enough for the first of the words to show completely.
+      const lift = Math.round(name.y + name.height + 48 - at);
+      this.end.name = { x: 0, y: -lift };
       // One pixel of scroll is one pixel of movement, like the page itself.
       this.length = lift;
     }
     this.length = Math.max(1, this.length);
+    const { at, soft } = this.roof;
+    if (this.kind === "up") stage.style.setProperty("--roof", `linear-gradient(transparent ${at.toFixed(1)}px, #000 ${(at + soft).toFixed(1)}px)`);
+    else stage.style.removeProperty("--roof");
   }
 
   show() {
@@ -148,15 +161,10 @@ export class Travel {
     return { down: false, at: right(move), soft, shown: Math.min(1, t * 4) };
   }
 
-  /** Scrolls to the state in which a focused link can be seen. */
+  /** Scrolls to the state in which a focused link beside the name can be seen. */
   reveal(target: Element) {
-    if (this.kind === "none" || !target.matches(":focus-visible")) return;
-    const top = this.home.getBoundingClientRect().top + window.scrollY;
-    if (target.closest("[data-intro]")) {
-      if (this.eased < 1) window.scrollTo({ top: top + this.length });
-    } else if (this.kind === "up" && this.eased > 0 && target.closest('[data-part="top"]')) {
-      window.scrollTo({ top });
-    }
+    if (this.kind === "none" || this.eased >= 1 || !target.matches(":focus-visible") || !target.closest("[data-intro]")) return;
+    window.scrollTo({ top: this.home.getBoundingClientRect().top + window.scrollY + this.length });
   }
 
   private write(t: number) {

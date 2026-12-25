@@ -129,7 +129,7 @@ export function paintInside(canvas: HTMLCanvasElement, stage: HTMLElement, side:
     ctx.letterSpacing = style.letterSpacing === "normal" ? "0px" : style.letterSpacing;
     ctx.textBaseline = "alphabetic";
     const boxed = element.dataset.print === "box";
-    const layer = element.closest("[data-intro]") ? 2 : 1;
+    const layer = element.closest("[data-intro]") ? 2 : element.closest('[data-part="top"]') ? 0 : 1;
     ctx.globalCompositeOperation = "lighter";
     if (boxed) {
       const box = element.getBoundingClientRect();
