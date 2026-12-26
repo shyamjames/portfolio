@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { LineSegments2 } from "three/addons/lines/LineSegments2.js";
+import { watchPixels } from "@/components/pixels";
 import type { Photo, Tone } from "@/data/gallery";
 import { raw } from "./bucket";
 import { buildRoom, placeholder, type Picture, type Room } from "./build";
@@ -16,6 +17,8 @@ const RUN = 5.2;
 /** Character canvas units to metres. */
 const UNIT = 0.0057;
 const CARD = { w: 300, h: 420, feet: 398 };
+/** Sizes the character's drawing comes in, in pixels per unit. It is redrawn larger when the camera comes closer. */
+const SHEETS = [1.5, 2, 2.7, 3.6];
 /** How near the bucket is within reach. */
 const ARM = 2.1;
 /** Seconds the paint takes to cover the screen, and to run off it. */
@@ -213,16 +216,15 @@ export function startWorld(options: Options): World {
 
   // ---- Visitor
   const card = document.createElement("canvas");
-  const SHARP = 1.7;
-  card.width = CARD.w * SHARP;
-  card.height = CARD.h * SHARP;
   const pen = card.getContext("2d")!;
   const skin = new THREE.CanvasTexture(card);
   skin.colorSpace = THREE.SRGBColorSpace;
-  skin.anisotropy = 4;
+  // Always drawn at about the size it is seen, so no smaller copies are needed. They would only blur it.
+  skin.generateMipmaps = false;
+  skin.minFilter = THREE.LinearFilter;
   const visitor = new THREE.Mesh(
     new THREE.PlaneGeometry(CARD.w * UNIT, CARD.h * UNIT).translate(0, (CARD.h / 2 - (CARD.h - CARD.feet)) * UNIT, 0),
-    new THREE.MeshBasicMaterial({ map: skin, transparent: true, alphaTest: 0.4, side: THREE.DoubleSide }),
+    new THREE.MeshBasicMaterial({ map: skin, transparent: true, alphaTest: 0.02, side: THREE.DoubleSide }),
   );
   visitor.renderOrder = 2;
   scene.add(visitor);
@@ -235,6 +237,7 @@ export function startWorld(options: Options): World {
   let flip = 1;
   let view: View = "front";
   let drawn = "";
+  let sheet = 0;
   /** Until then the visitor waves. */
   let greeted = Infinity;
 
@@ -242,12 +245,22 @@ export function startWorld(options: Options): World {
     // Redrawn twelve times a second, like animation on paper.
     const frame = Math.floor(time * 12);
     const blink = time % 3.7 > 3.55;
-    const key = `${view}${frame}${blink}${here.tone}`;
+    const size = (UNIT * canvas.height) / (2 * Math.tan((camera.fov * Math.PI) / 360) * Math.hypot(eye.x - at.x, eye.y - 1.2, eye.z - at.z));
+    const fits = SHEETS.find((s) => s >= size) ?? SHEETS[SHEETS.length - 1];
+    const next = fits > sheet || fits * 1.5 < sheet ? fits : sheet;
+    const key = `${view}${frame}${blink}${here.tone}${next}`;
     if (key === drawn) return;
     drawn = key;
+    if (next !== sheet) {
+      sheet = next;
+      card.width = CARD.w * sheet;
+      card.height = CARD.h * sheet;
+      // The graphics card keeps a texture at one size, so it needs a new one.
+      skin.dispose();
+    }
     pen.setTransform(1, 0, 0, 1, 0, 0);
     pen.clearRect(0, 0, card.width, card.height);
-    pen.setTransform(SHARP, 0, 0, SHARP, (CARD.w / 2) * SHARP, CARD.feet * SHARP);
+    pen.setTransform(sheet, 0, 0, sheet, (CARD.w / 2) * sheet, CARD.feet * sheet);
     drawPlayer(pen, { view, step, stride, blink, dress: LOOKS[here.tone].visitor, time: frame / 12, wave: Math.max(0, Math.min(1, (greeted - time) * 3)) });
     skin.needsUpdate = true;
   };
@@ -586,6 +599,7 @@ export function startWorld(options: Options): World {
   const frame = (now: number) => {
     request = 0;
     const dt = Math.min(last ? (now - last) / 1000 : 1 / 60, 1 / 25);
+    if (last) keepUp(now - last);
     last = now;
     clock.value += dt;
     if (!dive || dive.done) waiting.shift()?.();
@@ -599,12 +613,13 @@ export function startWorld(options: Options): World {
     if (!request && !signal.aborted) request = requestAnimationFrame(frame);
   }
 
+  /** Screen pixels per CSS pixel at most. */
+  let finest = 3;
+  const pixels = watchPixels(canvas, () => resize());
   const resize = () => {
-    const w = canvas.clientWidth || 1;
-    const h = canvas.clientHeight || 1;
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    renderer.setSize(w, h, false);
-    camera.aspect = w / h;
+    const { across, down } = pixels.count(canvas.clientWidth || 1, canvas.clientHeight || 1, finest);
+    renderer.setDrawingBufferSize(across, down, 1);
+    camera.aspect = across / down;
     camera.fov = camera.aspect < 0.8 ? 62 : 50;
     camera.updateProjectionMatrix();
     wake();
@@ -612,8 +627,20 @@ export function startWorld(options: Options): World {
   enter(here);
   resize();
   cut();
-  const resizer = new ResizeObserver(resize);
-  resizer.observe(canvas);
+  /** Phones that can't keep up with every pixel of their screen get fewer, step by step. */
+  let counted = 0;
+  let late = 0;
+  const keepUp = (ms: number) => {
+    if (finest <= 2 || window.devicePixelRatio <= 2 || greeted === Infinity || ms > 250) return;
+    counted++;
+    if (ms > 22) late++;
+    if (counted < 90) return;
+    if (late > 45) {
+      finest -= 0.5;
+      resize();
+    }
+    counted = late = 0;
+  };
 
   const listen = { signal };
   window.addEventListener("keydown", onKey, listen);
@@ -627,7 +654,7 @@ export function startWorld(options: Options): World {
   document.addEventListener("visibilitychange", () => (document.hidden ? letGo() : wake()), listen);
   signal.addEventListener("abort", () => {
     cancelAnimationFrame(request);
-    resizer.disconnect();
+    pixels.stop();
     scene.traverse((o) => {
       if (!(o instanceof THREE.Mesh)) return;
       o.geometry.dispose();

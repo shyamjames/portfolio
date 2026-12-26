@@ -24,8 +24,8 @@ export default function InkCursor() {
     const canvas = canvasRef.current!;
     const ctx = canvas.getContext("2d")!;
     const still = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const ratio = Math.min(window.devicePixelRatio || 1, 2);
-    canvas.width = canvas.height = SIZE * ratio;
+    const ratio = Math.min(window.devicePixelRatio || 1, 3);
+    canvas.width = canvas.height = Math.round(SIZE * ratio);
     const drops = DROPS.map((d) => ({ ...d, x: 0, y: 0 }));
     const to = { x: 0, y: 0 };
     let seen = false;

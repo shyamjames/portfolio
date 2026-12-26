@@ -301,7 +301,7 @@ export class Fluid {
   }
 
   /** `turn` is the circle inside which the ink shows its second print. */
-  compose(plain: THREE.Texture, turned: THREE.Texture, turn: Circle, thread: Thread, travel: Travel) {
+  compose(plain: THREE.Texture, turned: THREE.Texture, turn: Circle, thread: Thread, travel: Travel, ratio: number) {
     const { uInk, uPlain, uTurned, uTurn, uThread, uPluck, uBeads, uPart, uMove, uRoof, uUncover } = this.passes.compose.uniforms;
     PARTS.forEach((part, i) => {
       const { x, y, width, height } = travel.reach[part];
@@ -311,7 +311,9 @@ export class Fluid {
       const floor = part === "name" ? travel.start.jobs.y : Infinity;
       uPart.value[i].set(x - pad, y - Math.min(pad, 4), x + width + pad, Math.min(floor, y + height + Math.min(pad, 12)));
       const move = travel.moveOf(part);
-      uMove.value[i].set(move.x, move.y);
+      // At rest the words sit on whole pixels of the screen. Between two of them they would blur.
+      const settle = (by: number) => (travel.settled ? Math.round(by * ratio) / ratio : by);
+      uMove.value[i].set(settle(move.x), settle(move.y));
     });
     uRoof.value.set(travel.roof.at, travel.roof.soft);
     const lid = travel.uncover();

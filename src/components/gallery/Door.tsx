@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type MouseEvent } from "react";
+import { watchPixels } from "@/components/pixels";
 import { INK, PAPER, liquid, lively, out, part, pop, rounded, type Drop } from "@/components/projects/pen";
 import { played } from "@/components/projects/Hold";
 import { animate, follow, prefersStill } from "@/components/projects/ticker";
@@ -68,23 +69,23 @@ export default function Door({ photos }: { photos: string[] }) {
 
     const measure = () => {
       const box = canvas.getBoundingClientRect();
-      const ratio = Math.min(window.devicePixelRatio || 1, 2);
       w = box.width;
       h = box.height;
-      canvas.width = Math.round(w * ratio);
-      canvas.height = Math.round(h * ratio);
-      ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+      if (!w || !h) return;
+      const { across, down } = pixels.count(w, h);
+      canvas.width = across;
+      canvas.height = down;
+      ctx.setTransform(across / w, 0, 0, down / h, 0, 0);
       paint(motion.matches ? 1 : shown, 0);
     };
-    const resizer = new ResizeObserver(measure);
-    resizer.observe(canvas);
+    const pixels = watchPixels(canvas, measure);
     const stop = animate(canvas, (dt, time) => {
       if (motion.matches) return;
       shown = follow(shown, FIRST + (1 - FIRST) * played(canvas), dt, 8);
       paint(shown, time);
     });
     return () => {
-      resizer.disconnect();
+      pixels.stop();
       stop();
     };
   }, []);

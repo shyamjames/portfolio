@@ -23,7 +23,8 @@ uniform float uRatio, uTone;
 varying vec3 vNormalView;
 float lines(vec2 p, float angle, float gap, float weight) {
   float d = abs(fract((p.x * sin(angle) + p.y * cos(angle)) / gap) - 0.5) * gap;
-  return smoothstep(weight * 0.5 + 0.45, weight * 0.5 - 0.45, d) * step(0.05, weight);
+  // Edges one screen pixel soft.
+  return clamp((weight * 0.5 - d) * uRatio + 0.5, 0.0, 1.0) * step(0.05, weight);
 }
 void main() {
   vec3 n = normalize(vNormalView);

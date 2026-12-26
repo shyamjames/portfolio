@@ -2,6 +2,7 @@
 // the position and both sides always line up. It is all grey, so each colour channel holds a layer
 // of its own: red what stands still, green what moves with the scroll, blue the words about me.
 
+import type { Pixels } from "@/components/pixels";
 import type { Box } from "./travel";
 
 type Layer = 0 | 1 | 2;
@@ -107,13 +108,13 @@ function linesOf(element: HTMLElement) {
  * are printed for both sides. Everything is painted where it is before the first scroll; `rest`
  * is where text comes to rest later, which the background leaves free.
  */
-export function paintInside(canvas: HTMLCanvasElement, stage: HTMLElement, side: HTMLElement, scale: number, rest: Box[]) {
+export function paintInside(canvas: HTMLCanvasElement, stage: HTMLElement, side: HTMLElement, { across, down }: Pixels, rest: Box[]) {
   const bounds = stage.getBoundingClientRect();
-  canvas.width = Math.round(bounds.width * scale);
-  canvas.height = Math.round(bounds.height * scale);
+  canvas.width = across;
+  canvas.height = down;
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
-  ctx.setTransform(scale, 0, 0, scale, 0, 0);
+  ctx.setTransform(across / bounds.width, 0, 0, down / bounds.height, 0, 0);
   ctx.fillStyle = "#000";
   ctx.fillRect(0, 0, bounds.width, bounds.height);
   const quiet = [...stage.querySelectorAll("[data-quiet]")].map((e) => {

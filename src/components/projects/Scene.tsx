@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, type FocusEvent, type ReactNode } from "react";
+import { watchPixels } from "@/components/pixels";
 import type { Draw } from "./pen";
 import { raise } from "./scenes/raise";
 import { setherd } from "./scenes/setherd";
@@ -71,7 +72,6 @@ export default function Scene({ name, children }: { name: "raise" | "setherd" | 
       // All of these are rounded, so a pixel or two mean nothing.
       over = extra > 2 ? extra : 0;
       if (motion.matches) slide(0);
-      const ratio = Math.min(window.devicePixelRatio || 1, 2);
       size = { w: outer.width, h: outer.height };
       const fill = inner.width > 600 ? FILL : 0.94;
       box = {
@@ -80,14 +80,17 @@ export default function Scene({ name, children }: { name: "raise" | "setherd" | 
         w: inner.width * fill,
         h: inner.height * fill,
       };
-      canvas.width = Math.round(size.w * ratio);
-      canvas.height = Math.round(size.h * ratio);
-      ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+      // Leaving the page shrinks everything to nothing for a moment.
+      if (!size.w || !size.h) return;
+      const { across, down } = pixels.count(size.w, size.h);
+      canvas.width = across;
+      canvas.height = down;
+      ctx.setTransform(across / size.w, 0, 0, down / size.h, 0, 0);
       paint(motion.matches ? still : Math.max(first, shown), 0);
     };
 
+    const pixels = watchPixels(canvas, measure);
     const resizer = new ResizeObserver(measure);
-    resizer.observe(panel);
     resizer.observe(copy);
     document.fonts.ready.then(measure);
     motion.addEventListener("change", measure);
@@ -103,6 +106,7 @@ export default function Scene({ name, children }: { name: "raise" | "setherd" | 
     });
     return () => {
       stop();
+      pixels.stop();
       resizer.disconnect();
       motion.removeEventListener("change", measure);
       copy.style.removeProperty("transform");

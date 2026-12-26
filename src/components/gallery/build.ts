@@ -46,6 +46,34 @@ export interface Order {
   fonts: { text: string; display: string };
 }
 
+/**
+ * Keeps photos crisp when they are shown smaller than they are. The graphics card would take its half-sized
+ * copy; this reads the next sharper one at four places in every pixel instead, so nothing flickers either.
+ */
+function crisp(material: THREE.MeshBasicMaterial) {
+  material.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      "#include <map_fragment>",
+      /* glsl */ `
+#ifdef USE_MAP
+  vec2 across = dFdx(vMapUv);
+  vec2 down = dFdy(vMapUv);
+  vec2 texels = vec2(textureSize(map, 0));
+  // Shown at full size or larger, one place is enough.
+  float spread = clamp(max(length(across * texels), length(down * texels)) - 1.0, 0.0, 1.0);
+  across *= spread;
+  down *= spread;
+  diffuseColor *= 0.25 * (
+    texture2D(map, vMapUv + across * 0.125 + down * 0.375, -1.0) +
+    texture2D(map, vMapUv - across * 0.125 - down * 0.375, -1.0) +
+    texture2D(map, vMapUv + across * 0.375 - down * 0.125, -1.0) +
+    texture2D(map, vMapUv - across * 0.375 + down * 0.125, -1.0));
+#endif`,
+    );
+  };
+  return material;
+}
+
 /** What hangs in a frame until there is a photo for it. */
 export function placeholder(index: number, tone: Tone, font: string) {
   const { ink, paints } = LOOKS[tone];
@@ -163,7 +191,7 @@ export function buildRoom({ tone, plan, photos, first, signs, bucket, still, clo
     outline(frame, holder);
     const mat = new THREE.Mesh(new THREE.PlaneGeometry(w + 0.22, h + 0.22), new THREE.MeshBasicMaterial({ color: 0xf8f6f4 }));
     mat.position.z = 0.073;
-    const paper = new THREE.MeshBasicMaterial({ color: look.empty });
+    const paper = crisp(new THREE.MeshBasicMaterial({ color: look.empty }));
     const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), paper);
     mesh.position.z = 0.078;
     mesh.userData.index = index;
@@ -197,14 +225,14 @@ export function buildRoom({ tone, plan, photos, first, signs, bucket, still, clo
 /** Words painted on the floor, to be read on the way in. */
 function sign(words: string, ink: string, font: string, x: number, z: number) {
   const canvas = document.createElement("canvas");
-  canvas.width = 512;
-  canvas.height = 128;
+  canvas.width = 1024;
+  canvas.height = 256;
   const ctx = canvas.getContext("2d")!;
   ctx.fillStyle = ink;
-  ctx.font = `92px ${font}`;
+  ctx.font = `184px ${font}`;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText(words, 256, 68);
+  ctx.fillText(words, 512, 136);
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;
   map.anisotropy = 8;

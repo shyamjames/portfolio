@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { watchPixels } from "@/components/pixels";
 import { Fluid, type Circle, type Stroke, type Tide } from "./fluid";
 import { paintInside } from "./inside";
 import { arrange, type Home } from "./layout";
@@ -29,10 +30,15 @@ export interface Stage {
   dispose(): void;
 }
 
+/**
+ * `finest`: screen pixels drawn per CSS pixel at most. Laptops with a slightly scaled display always get
+ * all of theirs, because the small words in the ink blur with even a few less. `texel`: CSS pixels per
+ * cell of the liquid.
+ */
 const LEVELS = [
-  { ratio: 2, texel: 1.8 },
-  { ratio: 1.25, texel: 1.8 },
-  { ratio: 1, texel: 3 },
+  { finest: 3, texel: 1.8 },
+  { finest: 2, texel: 1.8 },
+  { finest: 1.5, texel: 3 },
 ];
 /** Seconds without input before the ink slows down and the page stops drawing. */
 const REST_AFTER = 14;
@@ -192,9 +198,9 @@ export async function startStage(elements: StageElements): Promise<Stage | null>
     if (!box.width || !box.height) return;
     width = box.width;
     height = box.height;
-    ratio = Math.min(window.devicePixelRatio || 1, LEVELS[level].ratio);
-    renderer.setPixelRatio(ratio);
-    renderer.setSize(width, height, false);
+    const size = pixels.count(width, height, LEVELS[level].finest);
+    ratio = size.across / width;
+    renderer.setDrawingBufferSize(size.across, size.down, 1);
     camera.left = -width / 2;
     camera.right = width / 2;
     camera.top = height / 2;
@@ -223,7 +229,7 @@ export async function startStage(elements: StageElements): Promise<Stage | null>
     if (full || still.matches || time > 0) fluid.settle(movingHomes(), movingTide(), full);
 
     for (const print of prints) {
-      paintInside(print.canvas, stage, print.source, ratio, travel.resting());
+      paintInside(print.canvas, stage, print.source, size, travel.resting());
       print.texture.dispose();
       print.texture = new THREE.CanvasTexture(print.canvas);
       print.texture.generateMipmaps = false;
@@ -243,7 +249,7 @@ export async function startStage(elements: StageElements): Promise<Stage | null>
     renderer.clear();
     const radius = turned > 0 ? diagonal() * Math.pow(turned, 1.8) : -10;
     const row = travel.moveOf("controls");
-    fluid.compose(prints[0].texture, prints[1].texture, { x: turnFrom.x + row.x, y: turnFrom.y + row.y, radius }, thread, travel);
+    fluid.compose(prints[0].texture, prints[1].texture, { x: turnFrom.x + row.x, y: turnFrom.y + row.y, radius }, thread, travel, ratio);
     renderer.clearDepth();
     renderer.render(objects.scene, camera);
   }
@@ -378,6 +384,8 @@ export async function startStage(elements: StageElements): Promise<Stage | null>
     slow = elapsed > 0.024 && elapsed < 0.25 ? slow + 1 : Math.max(0, slow - 1.5);
     if (slow < 40 || level === LEVELS.length - 1) return;
     level++;
+    // Fewer pixels than the screen doesn't have anyway would change nothing.
+    while (LEVELS[level].texel === LEVELS[level - 1].texel && LEVELS[level].finest >= window.devicePixelRatio) level++;
     slow = 0;
     warmup = 40;
     resize();
@@ -465,9 +473,10 @@ export async function startStage(elements: StageElements): Promise<Stage | null>
     if (!pointer.pouring && !grip) pointer.inside = false;
   }
 
-  const resizer = new ResizeObserver(() => {
+  const pixels = watchPixels(canvas, () => {
     const box = stage.getBoundingClientRect();
-    if (Math.abs(box.width - width) > 0.5 || Math.abs(box.height - height) > 0.5) resize();
+    const { across, down } = pixels.count(box.width, box.height, LEVELS[level].finest);
+    if (Math.abs(box.width - width) > 0.5 || Math.abs(box.height - height) > 0.5 || across !== canvas.width || down !== canvas.height) resize();
   });
   const watcher = new IntersectionObserver((entries) => {
     const entry = entries[entries.length - 1];
@@ -486,7 +495,6 @@ export async function startStage(elements: StageElements): Promise<Stage | null>
 
   resize();
   travel.onMove = followTravel;
-  resizer.observe(stage);
   watcher.observe(stage);
   document.addEventListener("visibilitychange", onVisible);
   still.addEventListener("change", onMotionChange);
@@ -519,7 +527,7 @@ export async function startStage(elements: StageElements): Promise<Stage | null>
       gone = true;
       travel.onMove = null;
       cancelAnimationFrame(frame);
-      resizer.disconnect();
+      pixels.stop();
       watcher.disconnect();
       document.removeEventListener("visibilitychange", onVisible);
       still.removeEventListener("change", onMotionChange);

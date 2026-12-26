@@ -22,7 +22,14 @@ void main() {
   gl_Position = vec4(position.xy, 0.0, 1.0);
 }`;
 
-const pen = /* glsl */ `
+const edges = /* glsl */ `
+/** How much a value changes from one screen pixel to the next, in any direction. */
+float slope(float v) { return max(length(vec2(dFdx(v), dFdy(v))), 1e-6); }
+/** 0 below zero and 1 above, with an edge exactly one pixel soft. */
+float edge(float d) { return clamp(d / slope(d) + 0.5, 0.0, 1.0); }
+`;
+
+const pen = edges + /* glsl */ `
 varying vec3 vPos;
 varying vec3 vFlat;
 varying vec3 vTurned;
@@ -31,9 +38,9 @@ uniform vec3 uPaper, uInk, uShade;
 /** Parallel strokes. weight is the share they cover, so far away they melt into an even grey. */
 float strokes(vec2 p, float angle, float gap, float weight) {
   float c = (p.x * sin(angle) + p.y * cos(angle)) / gap;
-  float f = fwidth(c);
-  float line = 1.0 - smoothstep(weight * 0.5 - f * 0.7, weight * 0.5 + f * 0.7, abs(fract(c) - 0.5));
-  return mix(line, weight, smoothstep(0.3, 0.8, f)) * step(0.02, weight);
+  float f = slope(c);
+  float line = clamp((weight * 0.5 - abs(fract(c) - 0.5)) / f + 0.5, 0.0, 1.0);
+  return mix(line, weight, smoothstep(0.26, 0.6, f)) * step(0.02, weight);
 }
 `;
 
@@ -135,8 +142,8 @@ void main() {
 
   color = mix(color, uShade, strokes(vec2(u, vPos.y), 0.78, 0.075, clamp(shade, 0.0, 0.5)) * 0.8);
   // Never softer than a pixel, or a speck shows where the drips of one patch end.
-  float f = min(fwidth(ink), fwidth(u) + fwidth(vPos.y));
-  gl_FragColor = vec4(mix(paint, color, smoothstep(-f, f, ink)), 1.0);
+  float f = min(slope(ink), slope(u) + slope(vPos.y));
+  gl_FragColor = vec4(mix(paint, color, clamp(ink / f + 0.5, 0.0, 1.0)), 1.0);
 }`;
 
 export const floorFragment = pen + /* glsl */ `
@@ -150,11 +157,11 @@ void main() {
   // Floorboards.
   float board = p.x / 0.8;
   float seam = abs(fract(board) - 0.5);
-  float f = fwidth(board);
+  float f = slope(board);
   float lines = smoothstep(0.5 - 0.009 - f, 0.5 - 0.009 + f * 0.4, seam);
   float id = floor(board);
   float joint = (p.y + hash(id) * 3.6) / 3.6;
-  float g = fwidth(joint);
+  float g = slope(joint);
   lines = max(lines, smoothstep(0.5 - 0.0022 - g, 0.5 - 0.0022 + g * 0.4, abs(fract(joint) - 0.5)));
   vec3 color = uFloor * 0.985 * (1.0 + (hash(id * 3.7 + floor(joint) * 1.3) - 0.5) * uGrain);
   color = mix(color, uSeam, lines * 0.75);
@@ -169,8 +176,7 @@ void main() {
   color = mix(color, uShade, strokes(p, 0.78, 0.09, clamp(shade, 0.0, 0.52)) * 0.8);
   // The visitor's shadow.
   float spread = length((p - uPlayer.xy - vec2(0.07, 0.03)) / vec2(1.25, 1.0));
-  float edge = fwidth(spread);
-  float under = 1.0 - smoothstep(0.36 * uPlayer.z - edge, 0.36 * uPlayer.z + edge, spread);
+  float under = edge(0.36 * uPlayer.z - spread);
   color = mix(color, uInk, under * strokes(p, 0.78, 0.055, 0.5));
   gl_FragColor = vec4(color, 1.0);
 }`;
@@ -201,8 +207,7 @@ void main() {
   float t = uTime + uSeed;
   float rim = 0.8 + 0.05 * sin(a * 3.0 + t * 0.9) + 0.035 * sin(a * 5.0 - t * 1.3) + 0.02 * sin(a * 8.0 + t);
   float d = length(p) - rim;
-  float f = fwidth(d);
-  float alpha = 1.0 - smoothstep(-f, f, d);
+  float alpha = edge(-d);
   if (alpha < 0.01) discard;
   gl_FragColor = vec4(uInk, alpha);
 }`;
@@ -216,8 +221,7 @@ void main() {
   vec3 color = mix(uDark, uTint, 0.8 * mix(0.8, 1.0, l));
   color = mix(color, uShade, strokes(p, 0.78, 0.032, smoothstep(0.7, 0.2, l) * 0.6) * 0.9);
   float ring = min(abs(vUv.y - 0.27), abs(vUv.y - 0.33)) * TALL;
-  float e = fwidth(ring);
-  color = mix(uInk, color, smoothstep(0.004 - e, 0.004 + e, ring) * 0.75 + 0.25);
+  color = mix(uInk, color, edge(ring - 0.004) * 0.75 + 0.25);
 
   float down = TALL - p.y;
   float ink = down - 0.05;
@@ -235,8 +239,8 @@ void main() {
     weight += w;
   }
   paint = paint / weight * mix(0.9, 1.04, l) * mix(0.85, 1.0, smoothstep(0.0, 0.012, -ink));
-  float f = min(fwidth(ink), fwidth(p.x) + fwidth(p.y));
-  gl_FragColor = vec4(mix(paint, color, smoothstep(-f, f, ink)), 1.0);
+  float f = min(slope(ink), slope(p.x) + slope(p.y));
+  gl_FragColor = vec4(mix(paint, color, clamp(ink / f + 0.5, 0.0, 1.0)), 1.0);
 }`;
 
 /** The paint in the bucket, and the puddle below it. */
@@ -247,15 +251,14 @@ void main() {
   float a = atan(p.y, p.x);
   float rim = 1.0 - uSeed * (0.2 + 0.07 * sin(a * 3.0 + 1.0) + 0.05 * sin(a * 5.0 + 2.0 + uTime * 0.3));
   float d = length(p) - rim;
-  float f = fwidth(d);
-  float alpha = 1.0 - smoothstep(-f, f, d);
+  float alpha = edge(-d);
   if (alpha < 0.01) discard;
   vec3 color = stirred(p * 1.25 + uSeed * 3.0, uTime * 0.6);
   gl_FragColor = vec4(color * mix(0.86, 1.0, smoothstep(0.0, 0.07, -d)), alpha);
 }`;
 
 /** Paint that splashes over the screen out of the bucket, then runs off it. */
-export const washFragment = wet + /* glsl */ `
+export const washFragment = edges + wet + /* glsl */ `
 varying vec2 vUv;
 uniform float uTime, uCover, uDrain, uAspect;
 uniform vec2 uFrom;
@@ -272,20 +275,20 @@ void main() {
   }
   if (uDrain > 0.0) {
     // Its upper edge slides down, faster here and slower there, and leaves streaks that follow late.
-    float edge = 1.08 - uDrain * (2.75 + 0.3 * sin(p.x * 2.1 + 1.0) + 0.2 * sin(p.x * 4.7 + 4.0) + 0.1 * sin(p.x * 9.1));
-    float left = (p.y - edge) * 0.7;
+    float upper = 1.08 - uDrain * (2.75 + 0.3 * sin(p.x * 2.1 + 1.0) + 0.2 * sin(p.x * 4.7 + 4.0) + 0.1 * sin(p.x * 9.1));
+    float left = (p.y - upper) * 0.7;
     float cell = floor(p.x / 0.22);
     for (float i = -1.0; i <= 1.0; i++) {
       float n = cell + i + 60.0;
       if (hash(n) < 0.3) continue;
       float x = (cell + i + 0.5 + (hash(n + 7.0) - 0.5) * 0.6) * 0.22;
       float late = mix(1.12, -1.4, smoothstep(0.2 + 0.25 * hash(n + 3.0), 1.0, uDrain));
-      left = merge(left, length(vec2(p.x - x, max(0.0, p.y - max(late, edge)))) - 0.012 - 0.03 * hash(n + 2.0), 0.07);
+      left = merge(left, length(vec2(p.x - x, max(0.0, p.y - max(late, upper)))) - 0.012 - 0.03 * hash(n + 2.0), 0.07);
     }
     d = max(d, left);
   }
-  float f = min(fwidth(d), fwidth(p.x) + fwidth(p.y));
-  float alpha = 1.0 - smoothstep(-f, f, d);
+  float f = min(slope(d), slope(p.x) + slope(p.y));
+  float alpha = clamp(0.5 - d / f, 0.0, 1.0);
   if (alpha < 0.004) discard;
   // Stirred finer on a narrow screen, so it shows as many colours.
   vec3 color = stirred((p + vec2(0.0, uDrain * 1.6)) * 0.95 / min(1.0, uAspect * 1.3), uTime * 0.7 + 3.0);
