@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { notFound } from "next/navigation";
 import Gallery from "@/components/gallery/Gallery";
-import { galleryOpen } from "@/data/gallery";
+import { isOpen, readPhotos } from "@/data/gallery";
 
 export const metadata: Metadata = {
   title: "Gallery — Shyam James",
@@ -13,6 +13,7 @@ export const viewport: Viewport = {
 };
 
 export default function GalleryPage() {
-  if (!galleryOpen) notFound();
-  return <Gallery />;
+  const photos = readPhotos();
+  if (!isOpen(photos)) notFound();
+  return <Gallery photos={photos} />;
 }

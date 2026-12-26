@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState, type Ref } from "react";
 import Link from "next/link";
-import { galleryOpen } from "@/data/gallery";
 import { profile, projects } from "@/data/portfolio";
 import type { Stage } from "./stage";
 import { Travel } from "./travel";
@@ -18,9 +17,10 @@ const HELLO = "Hiii, I am";
 const POUR = "Pour it all";
 const DRAIN = "Drain it";
 
-const links = [
+const GALLERY = "/gallery";
+const LINKS = [
   { label: "Projects", href: "#projects", wide: true },
-  ...(galleryOpen ? [{ label: "Gallery", href: "/gallery", wide: true }] : []),
+  { label: "Gallery", href: GALLERY, wide: true },
   { label: "Email", href: `mailto:${profile.email}` },
   { label: "GitHub", href: profile.socials.github },
   { label: "LinkedIn", href: profile.socials.linkedin },
@@ -69,7 +69,7 @@ function Letters({ letter }: { letter?: Ref<HTMLSpanElement> }) {
 }
 
 /** How the top row and the button look. Drawn once on the page and once inside the ink. */
-function Looks({ button, hint }: { button: string; hint?: boolean }) {
+function Looks({ links, button, hint }: { links: typeof LINKS; button: string; hint?: boolean }) {
   return (
     <div aria-hidden="true">
       <div className={styles.top} data-part="top">
@@ -93,7 +93,9 @@ function Looks({ button, hint }: { button: string; hint?: boolean }) {
   );
 }
 
-export default function Opening() {
+/** `gallery` tells whether the gallery is open, so whether to link to it. */
+export default function Opening({ gallery }: { gallery: boolean }) {
+  const links = gallery ? LINKS : LINKS.filter(({ href }) => href !== GALLERY);
   const homeRef = useRef<HTMLElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const travelRef = useRef<Travel | null>(null);
@@ -199,7 +201,7 @@ export default function Opening() {
           </ol>
           <p className={styles.spoken}>I use {UNDERNEATH[0].title} {UNDERNEATH[0].place}</p>
           <Intro />
-          <Looks button={POUR} hint />
+          <Looks links={links} button={POUR} hint />
         </div>
 
         {/* What the ink says once it covers everything. The canvas copies it from here. */}
@@ -218,7 +220,7 @@ export default function Opening() {
             ))}
           </ol>
           <Intro />
-          <Looks button={DRAIN} />
+          <Looks links={links} button={DRAIN} />
         </div>
 
         <canvas ref={canvasRef} className={styles.canvas} aria-hidden="true" />

@@ -60,5 +60,5 @@ next-env.d.ts
 ehthumbs.db
 Thumbs.db
 
-# Original photos: large, and some hold the place they were taken. The site uses the copies in public/gallery.
+# Original photos: large, and some hold the place they were taken. The site uses the copies in public/gallery, which `npm run photos` makes.
 /public/photos/

@@ -6,7 +6,6 @@ import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { INK, PAPER, liquid, lively, out, part, pop, rounded, type Drop } from "@/components/projects/pen";
 import { played } from "@/components/projects/Hold";
 import { animate, follow, prefersStill } from "@/components/projects/ticker";
-import { photos } from "@/data/gallery";
 import { getRoom } from "./downloads";
 import { drawPlayer } from "./player";
 import styles from "./door.module.css";
@@ -14,8 +13,8 @@ import styles from "./door.module.css";
 /** The hole comes into view as a drop of ink, and opens once the page stands still. */
 const FIRST = 0.2;
 
-/** The hole in the page that leads to the gallery. */
-export default function Door() {
+/** The hole in the page that leads to the gallery. `photos` are the files of its first room. */
+export default function Door({ photos }: { photos: string[] }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const router = useRouter();
   const [dive, setDive] = useState<{ x: number; y: number } | null>(null);
@@ -92,7 +91,7 @@ export default function Door() {
 
   /** Someone is about to come in, so the photos can set off already. */
   function hurry() {
-    getRoom(photos.map(({ src }) => src)).catch(() => {});
+    getRoom(photos).catch(() => {});
   }
 
   function enter(event: MouseEvent) {

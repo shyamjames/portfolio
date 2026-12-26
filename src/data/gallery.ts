@@ -1,5 +1,16 @@
+import { closeSync, openSync, readFileSync, readSync, readdirSync } from "node:fs";
+import path from "node:path";
+
+// Reads the photos from their folders while the site is built. Only server code can import this;
+// client components get the photos as props and import nothing but the types.
+//
+// To add photos: put the originals in public/photos/bw or public/photos/color and run
+// `npm run photos`. Their order, titles and stories are in gallery.txt.
+
+export type Tone = "bw" | "color";
+
 export interface Photo {
-  /** A file in public/gallery, for example "/gallery/rain.webp". */
+  /** For example "/gallery/bw/lone-tree.webp". */
   src: string;
   width: number;
   height: number;
@@ -10,100 +21,95 @@ export interface Photo {
   story?: string;
 }
 
-/** Hung in this order, starting with the big frame facing the entrance. While this is empty, blank frames hang instead. */
-export const photos: Photo[] = [
-  {
-    src: "/gallery/canopy.webp",
-    width: 1120,
-    height: 1400,
-    title: "Gaps in the canopy",
-    alt: "Looking straight up at tree crowns that almost touch, with bright gaps of sky running between them.",
-  },
-  {
-    src: "/gallery/metro-platform.webp",
-    width: 1121,
-    height: 1400,
-    title: "Waiting on the platform",
-    alt: "A person in a cap stands in silhouette on a metro platform, with tall apartment buildings behind the tracks.",
-  },
-  {
-    src: "/gallery/flyover-street.webp",
-    width: 904,
-    height: 1130,
-    title: "Beside the flyover",
-    alt: "A busy street beside a flyover: an auto rickshaw, cyclists, tangled power lines and a woman in a sari walking past a parked car.",
-  },
-  {
-    src: "/gallery/cobblestones.webp",
-    width: 1121,
-    height: 1400,
-    title: "Cobblestones",
-    alt: "Rough square paving stones laid in curved rows, with small leaves in the gaps.",
-  },
-  {
-    src: "/gallery/night-road.webp",
-    width: 1120,
-    height: 1400,
-    title: "Night road",
-    alt: "A truck blurs past under a street lamp on a dark road, with a brightly lit white building behind it.",
-  },
-  {
-    src: "/gallery/hand-on-glass.webp",
-    width: 802,
-    height: 1003,
-    title: "Behind the glass",
-    alt: "The dark shape of a hand pressed against textured glass, with a blurred figure behind it.",
-  },
-  {
-    src: "/gallery/rain-on-window.webp",
-    width: 1121,
-    height: 1400,
-    title: "Rain on the window",
-    alt: "Raindrops on a car window, with the side mirror and a house out of focus behind them.",
-  },
-  {
-    src: "/gallery/building-corner.webp",
-    width: 1120,
-    height: 1400,
-    title: "Corner",
-    alt: "The corner of a concrete building seen from below, pointing up into a cloudy sky.",
-  },
-  {
-    src: "/gallery/window-light.webp",
-    width: 1050,
-    height: 1400,
-    title: "Window light",
-    alt: "Low sun falls through a tall window into a dark room and draws the shadows of the panes and chairs on the floor.",
-  },
-  {
-    src: "/gallery/trees-on-the-slope.webp",
-    width: 1050,
-    height: 1400,
-    title: "Trees on the slope",
-    alt: "Tall thin trees climb a steep hillside into the mist, with a bus and cars small in the corner below.",
-  },
-  {
-    src: "/gallery/rock-in-the-mist.webp",
-    width: 1050,
-    height: 1400,
-    title: "Rock in the mist",
-    alt: "A huge streaked rock face disappears into the mist above a small road sign.",
-  },
-  {
-    src: "/gallery/lone-tree.webp",
-    width: 1051,
-    height: 1400,
-    title: "Lone tree",
-    alt: "A single tree on a grassy slope, with nothing but mist behind it.",
-  },
-  {
-    src: "/gallery/walking-into-the-mist.webp",
-    width: 1049,
-    height: 1400,
-    title: "Walking into the mist",
-    alt: "Three people seen from behind walk along a misty road, past a U-turn sign.",
-  },
-];
+export type Photos = Record<Tone, Photo[]>;
+
+const FOLDER = path.join(process.cwd(), "public", "gallery");
+const NOTES = path.join(process.cwd(), "src", "data", "gallery.txt");
+
+/** Width and height from the first bytes of a webp file, which come in three kinds. Nothing for any other file. */
+function size(file: string) {
+  const b = Buffer.alloc(30);
+  const handle = openSync(file, "r");
+  readSync(handle, b, 0, 30, 0);
+  closeSync(handle);
+  const kind = b.toString("latin1", 12, 16);
+  if (kind === "VP8 ") return { width: b.readUInt16LE(26) & 0x3fff, height: b.readUInt16LE(28) & 0x3fff };
+  if (kind === "VP8X") return { width: b.readUIntLE(24, 3) + 1, height: b.readUIntLE(27, 3) + 1 };
+  if (kind === "VP8L") {
+    const bits = b.readUInt32LE(21);
+    return { width: (bits & 0x3fff) + 1, height: ((bits >> 14) & 0x3fff) + 1 };
+  }
+}
+
+type Note = Partial<Pick<Photo, "title" | "alt" | "story">>;
+
+/** What gallery.txt says, by "folder/name" and in the order of the file. */
+function readNotes() {
+  const notes = new Map<string, Note>();
+  let text = "";
+  try {
+    text = readFileSync(NOTES, "utf8");
+  } catch {
+    // It is optional.
+  }
+  const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/).filter((line) => !line.startsWith("#"));
+  for (const block of lines.join("\n").split(/\n\s*\n/)) {
+    const [name, ...rest] = block.trim().split("\n");
+    if (!name) continue;
+    const note: Note = {};
+    let last: keyof Note | undefined;
+    for (const line of rest) {
+      const [, key, value] = line.match(/^\s*(title|alt|story):\s*(.*)$/i) ?? [];
+      if (key) note[(last = key.toLowerCase() as keyof Note)] = value.trim();
+      else if (last) note[last] = `${note[last]} ${line.trim()}`.trim();
+    }
+    notes.set(name.trim().replace(/\.webp$/i, ""), note);
+  }
+  return notes;
+}
+
+/** "lone-tree" becomes "Lone tree". */
+const titled = (name: string) => {
+  const words = name.replace(/[-_]+/g, " ").trim();
+  return words.charAt(0).toUpperCase() + words.slice(1);
+};
+
+function readFolder(tone: Tone, notes: Map<string, Note>) {
+  let files: string[] = [];
+  try {
+    files = readdirSync(path.join(FOLDER, tone)).filter((file) => !file.startsWith("."));
+  } catch {
+    // Git drops empty folders, and no folder means no photos.
+  }
+  const sizes = new Map<string, { width: number; height: number }>();
+  for (const file of files.sort()) {
+    // Downloads are sometimes a jpg with the wrong ending, so the name alone says little.
+    const found = /\.webp$/.test(file) && size(path.join(FOLDER, tone, file));
+    if (found) sizes.set(file.slice(0, -5), found);
+    else console.warn(`Gallery: public/gallery/${tone}/${file} does not hang, because it is not a webp file. Put the original in public/photos/${tone} and run npm run photos.`);
+  }
+  const names = [...sizes.keys()];
+  const order = [...notes.keys()].filter((key) => key.startsWith(`${tone}/`)).map((key) => key.slice(tone.length + 1));
+  for (const name of order) if (!names.includes(name)) console.warn(`Gallery: gallery.txt names ${tone}/${name}, but there is no such photo.`);
+
+  const listed = order.filter((name) => names.includes(name));
+  return [...listed, ...names.filter((name) => !listed.includes(name))].map((name): Photo => {
+    const note = notes.get(`${tone}/${name}`) ?? {};
+    const title = note.title || titled(name);
+    return {
+      src: `/gallery/${tone}/${encodeURIComponent(name)}.webp`,
+      ...sizes.get(name)!,
+      title,
+      alt: note.alt || title,
+      ...(note.story && { story: note.story }),
+    };
+  });
+}
+
+export function readPhotos(): Photos {
+  const notes = readNotes();
+  return { bw: readFolder("bw", notes), color: readFolder("color", notes) };
+}
 
 /** Visitors only find the gallery once photos hang in it. It is always open while developing. */
-export const galleryOpen = photos.length > 0 || process.env.NODE_ENV !== "production";
+export const isOpen = (photos: Photos) => photos.bw.length + photos.color.length > 0 || process.env.NODE_ENV !== "production";

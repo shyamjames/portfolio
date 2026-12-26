@@ -38,6 +38,8 @@ export default function Loading({ progress, full }: { progress: () => number | n
     let last = 0;
     let held = 0;
     let request = requestAnimationFrame(function frame(now) {
+      // The list can take its place just before this stops.
+      if (!boxRef.current) return;
       const dt = Math.min(last ? (now - last) / 1000 : 0, 1 / 20);
       last = now;
       const target = calls.current.progress();

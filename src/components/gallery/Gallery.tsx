@@ -2,20 +2,27 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, type PointerEvent } from "react";
-import { photos } from "@/data/gallery";
+import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from "react";
+import type { Photo, Photos, Tone } from "@/data/gallery";
 import Loading from "./Loading";
 import { arrived, getRoom } from "./downloads";
 import styles from "./gallery.module.css";
 import { createMusic, type Music } from "./music";
-import { SPOTS } from "./room";
+import { firstRoom } from "./room";
 import type { World } from "./world";
 
-const total = photos.length ? Math.min(photos.length, SPOTS.length) : SPOTS.length;
-const titleOf = (index: number) => photos[index]?.title ?? "Photo coming soon";
+/**
+ * Blank frames that hang in a collection without photos. With 0 for colour, that room stays closed
+ * and a big mouse pointer floats where the bucket of paint would be.
+ */
+const BLANKS: Record<Tone, number> = { bw: 13, color: 9 };
+const NAMES: Record<Tone, string> = { bw: "Black and white", color: "Colour" };
+const TONES = ["bw", "color"] as const;
 const REACH = 44;
 /** On a slow connection the room opens after this long if it is ready, and the last photos arrive while you walk. */
 const PATIENCE = 8000;
+/** The music waits for all photos, but not longer than this once the first room is ready. */
+const SILENCE = 15000;
 const SOUND_KEY = "gallery-sound";
 
 /** Reads or saves whether the music is on. Browsers that block storage just forget it. */
@@ -28,8 +35,12 @@ function soundSetting(next?: boolean) {
   }
 }
 
-export default function Gallery() {
+export default function Gallery({ photos }: { photos: Photos }) {
   const router = useRouter();
+  const [hung] = useState(() => {
+    const fill = (tone: Tone): (Photo | null)[] => (photos[tone].length ? photos[tone] : Array(BLANKS[tone]).fill(null));
+    return { bw: fill("bw"), color: fill("color") };
+  });
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const knobRef = useRef<HTMLSpanElement>(null);
   const captionRef = useRef<HTMLDivElement>(null);
@@ -37,7 +48,8 @@ export default function Gallery() {
   const world = useRef<World | null>(null);
   const music = useRef<Music | null>(null);
   const [sound, setSound] = useState(true);
-  const [near, setNear] = useState<number | null>(null);
+  const [near, setNear] = useState<number | "bucket" | null>(null);
+  const [tone, setTone] = useState<Tone>("bw");
   const [looking, setLooking] = useState<number | null>(null);
   const [moved, setMoved] = useState(false);
   const [list, setList] = useState(false);
@@ -59,23 +71,27 @@ export default function Gallery() {
     setSound(wanted);
     music.current = createMusic(wanted, soundRef.current!, stop.signal);
     // The music waits for the room, the photos and then a quiet moment.
+    let asked = false;
     const loadMusic = () => {
+      if (asked) return;
+      asked = true;
       const start = () => !stop.signal.aborted && music.current?.load();
       if ("requestIdleCallback" in window) requestIdleCallback(start, { timeout: 4000 });
       else setTimeout(start, 1200);
     };
 
-    Promise.all([getRoom(photos.slice(0, SPOTS.length).map(({ src }) => src)), document.fonts.ready])
+    Promise.all([getRoom(firstRoom(photos.bw).map(({ src }) => src)), document.fonts.ready])
       .then(([{ startWorld }]) => {
         if (stop.signal.aborted) return;
         world.current = startWorld({
           canvas: canvasRef.current!,
-          photos,
+          photos: hung,
           covered: () => (captionRef.current ? canvasRef.current!.clientHeight - captionRef.current.offsetTop : 0),
           still,
           signal: stop.signal,
           near: setNear,
           look: setLooking,
+          among: setTone,
           moved: () => setMoved(true),
           leave: () => {
             setClosing(true);
@@ -88,8 +104,9 @@ export default function Gallery() {
           },
           loaded: () => {
             loading.current.hung = true;
-            loadMusic();
+            setTimeout(loadMusic, SILENCE);
           },
+          complete: loadMusic,
         });
         loading.current.room = true;
       })
@@ -107,14 +124,17 @@ export default function Gallery() {
       world.current = null;
       music.current = null;
     };
-  }, [router]);
+  }, [router, photos, hung]);
 
-  /** The room counts for a tenth, the photos for the rest. */
+  // Behind the list nobody should walk on, and the arrow keys scroll.
+  useEffect(() => world.current?.pause(list), [list]);
+
+  /** The room counts for a tenth, its photos for the rest. */
   function progress() {
     const { room, hung, enough } = loading.current;
     if (hung) return 1;
     if (room && enough) return null;
-    const shares = photos.slice(0, SPOTS.length).map(({ src }) => arrived(src));
+    const shares = firstRoom(photos.bw).map(({ src }) => arrived(src));
     const share = shares.length ? shares.reduce((sum, s) => sum + s, 0) / shares.length : 1;
     return (room ? 0.1 : 0) + share * 0.88;
   }
@@ -151,6 +171,8 @@ export default function Gallery() {
     world.current?.stick(0, 0);
   }
 
+  const shown = looking === null ? null : { photo: [...hung.bw, ...hung.color][looking], number: looking + 1 - (tone === "color" ? hung.bw.length : 0) };
+
   return (
     <main className={styles.gallery} data-list={list || undefined} data-closing={closing || undefined}>
       <h1 className={styles.spoken}>Shyam&apos;s photo gallery</h1>
@@ -182,18 +204,18 @@ export default function Gallery() {
           </div>
 
           {looking === null && near !== null && (
-            <button type="button" className={styles.closer} onClick={() => world.current?.look(near)}>
-              Look closer <kbd aria-hidden="true">E</kbd>
+            <button type="button" className={styles.closer} onClick={() => (near === "bucket" ? world.current?.dip() : world.current?.look(near))}>
+              {near !== "bucket" ? "Look closer" : tone === "bw" ? "Dive into colour" : "Back to black and white"} <kbd aria-hidden="true">E</kbd>
             </button>
           )}
 
-          {looking !== null && (
+          {shown && (
             <div ref={captionRef} className={styles.caption}>
               <div className={styles.words} aria-live="polite">
                 <p>
-                  <strong>{titleOf(looking)}</strong> <span>{looking + 1} of {total}</span>
+                  <strong>{shown.photo?.title ?? "Photo coming soon"}</strong> <span>{shown.number} of {hung[tone].length}</span>
                 </p>
-                {photos[looking]?.story && <p className={styles.story}>{photos[looking].story}</p>}
+                {shown.photo?.story && <p className={styles.story}>{shown.photo.story}</p>}
               </div>
               <div>
                 <button type="button" onClick={() => world.current?.step(-1)}>Previous</button>
@@ -207,20 +229,27 @@ export default function Gallery() {
 
       {list && (
         <div className={styles.list}>
-          {photos.length ? (
-            photos.map((photo) => (
-              <figure key={photo.src}>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={photo.src} width={photo.width} height={photo.height} alt={photo.alt} loading="lazy" />
-                <figcaption>
-                  <strong>{photo.title}</strong>
-                  {photo.story && <p className={styles.story}>{photo.story}</p>}
-                </figcaption>
-              </figure>
-            ))
-          ) : (
-            <p>The photos are still being framed. Come back soon.</p>
-          )}
+          <nav aria-label="Collections">
+            {TONES.map((tone) => (
+              <a key={tone} href={`#${tone}`}>{NAMES[tone]}</a>
+            ))}
+          </nav>
+          {TONES.map((tone) => (
+            <section key={tone} id={tone} aria-labelledby={`${tone}-name`}>
+              <h2 id={`${tone}-name`}>{NAMES[tone]}</h2>
+              {photos[tone].map((photo) => (
+                <figure key={photo.src} style={{ "--width": photo.width, "--height": photo.height } as CSSProperties}>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={photo.src} width={photo.width} height={photo.height} alt={photo.alt} loading="lazy" />
+                  <figcaption>
+                    <strong>{photo.title}</strong>
+                    {photo.story && <p className={styles.story}>{photo.story}</p>}
+                  </figcaption>
+                </figure>
+              ))}
+              {!photos[tone].length && <p>These photos are still being framed. Come back soon.</p>}
+            </section>
+          ))}
         </div>
       )}
 

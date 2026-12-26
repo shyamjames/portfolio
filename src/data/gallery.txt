@@ -1,0 +1,121 @@
+# The order, titles and stories of the photos in public/gallery. This file is optional.
+#
+# One block for each photo, with an empty line between blocks:
+#
+#   bw/lone-tree
+#   title: Lone tree
+#   alt: What the photo shows, for people who can't see it.
+#   story: The story behind it. It may run over
+#   several lines.
+#
+# The photos hang in this order. The first one gets the big frame facing the entrance.
+# A photo that is not listed here hangs at the end, with a title made from its file name.
+# Lines that start with # are notes.
+
+bw/canopy
+title: Gaps in the canopy
+alt: Looking straight up at tree crowns that almost touch, with bright gaps of sky running between them.
+
+bw/metro-platform
+title: Waiting on the platform
+alt: A person in a cap stands in silhouette on a metro platform, with tall apartment buildings behind the tracks.
+
+bw/flyover-street
+title: Beside the flyover
+alt: A busy street beside a flyover: an auto rickshaw, cyclists, tangled power lines and a woman in a sari walking past a parked car.
+
+bw/cobblestones
+title: Cobblestones
+alt: Rough square paving stones laid in curved rows, with small leaves in the gaps.
+
+bw/night-road
+title: Night road
+alt: A truck blurs past under a street lamp on a dark road, with a brightly lit white building behind it.
+
+bw/hand-on-glass
+title: Behind the glass
+alt: The dark shape of a hand pressed against textured glass, with a blurred figure behind it.
+
+bw/rain-on-window
+title: Rain on the window
+alt: Raindrops on a car window, with the side mirror and a house out of focus behind them.
+
+bw/building-corner
+title: Corner
+alt: The corner of a concrete building seen from below, pointing up into a cloudy sky.
+
+bw/window-light
+title: Window light
+alt: Low sun falls through a tall window into a dark room and draws the shadows of the panes and chairs on the floor.
+
+bw/trees-on-the-slope
+title: Trees on the slope
+alt: Tall thin trees climb a steep hillside into the mist, with a bus and cars small in the corner below.
+
+bw/rock-in-the-mist
+title: Rock in the mist
+alt: A huge streaked rock face disappears into the mist above a small road sign.
+
+bw/lone-tree
+title: Lone tree
+alt: A single tree on a grassy slope, with nothing but mist behind it.
+
+bw/walking-into-the-mist
+title: Walking into the mist
+alt: Three people seen from behind walk along a misty road, past a U-turn sign.
+
+bw/at-the-waters-edge
+title: At the water's edge
+alt: A small group stands in silhouette where the waves run out on a beach, under a wide bright sky.
+
+bw/treeline
+title: Treeline
+alt: Tall thin trees climb a dark hillside from left to right against an empty pale sky.
+
+bw/carved-pillar
+title: Carved pillar
+alt: A weathered stone pillar with a standing figure carved into it, spotted with lichen, in front of an old stone wall.
+
+bw/drops-on-the-glass
+title: Drops on the glass
+alt: Hundreds of raindrops on a pane of glass, bright against a dark blurred landscape.
+
+bw/crow-on-a-wire
+title: Crow on a wire
+alt: A single crow sits on a wire that crosses an empty white sky.
+
+bw/cloud-in-the-light
+title: Cloud in the light
+alt: A tall cloud catches the light above a bank of dark ones.
+
+bw/floodlights
+title: Floodlights
+alt: Four floodlights shine on top of a pole, with a cloudy evening sky behind them.
+
+color/below-the-lighthouse
+title: Below the lighthouse
+alt: People wade and play on a sandy beach, with a red and white lighthouse among palm trees on the headland behind them.
+
+color/yellow-shirt
+title: Yellow shirt
+alt: Someone with long dark hair and a yellow shirt, seen from behind, under a deep teal sky full of small clouds.
+
+color/blue-on-blue
+title: Blue on blue
+alt: A turquoise lamp post with a curled arm against a clear blue sky.
+
+color/rider-in-the-rain
+title: Rider in the rain
+alt: A motorcyclist rides along a wet road, sharp against a background blurred by speed.
+
+color/roadside-blur
+title: Roadside blur
+alt: A lamp post, trees and a long blue wall blur past under a grey sky, with the roof of a car at the bottom.
+
+color/pigeon-on-the-wall
+title: Pigeon on the wall
+alt: A dark pigeon sits on a wall, right above a crack that branches down through the plaster.
+
+color/lamp-at-dusk
+title: Lamp at dusk
+alt: A street lamp glows against an evening sky that fades from blue to peach.

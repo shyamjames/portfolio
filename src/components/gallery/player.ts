@@ -13,6 +13,8 @@ export interface Pose {
   blink?: boolean;
   /** Raises one arm to say hello, 0 to 1. */
   wave?: number;
+  /** Fill colours. Black and white unless told otherwise. */
+  dress?: { top: string; sleeve: string; legs: string };
   time?: number;
 }
 
@@ -82,10 +84,10 @@ function head(ctx: CanvasRenderingContext2D, view: View, blink: boolean) {
 
 export function drawPlayer(ctx: CanvasRenderingContext2D, pose: Pose) {
   const { view, step, stride, time = 0 } = pose;
+  const { top: shirt, sleeve, legs } = pose.dress ?? { top: "#f8f6f4", sleeve: "#d2cfcc", legs: "#5a5858" };
   const swing = Math.sin(step) * stride;
   const rise = Math.abs(Math.cos(step)) * 7 * stride + Math.sin(time * 2.2) * 1.4 * (1 - stride);
   const side = view === "side";
-  const legs = "#5a5858";
 
   // Legs. From the side they swing; from the front they lift in turn.
   for (const s of [-1, 1]) {
@@ -99,7 +101,7 @@ export function drawPlayer(ctx: CanvasRenderingContext2D, pose: Pose) {
 
   ctx.save();
   ctx.translate(0, -rise);
-  if (side) limb(ctx, [[0, -152], [-swing * 22, -126], [-swing * 34 + 5, -100]], 18, "#d2cfcc");
+  if (side) limb(ctx, [[0, -152], [-swing * 22, -126], [-swing * 34 + 5, -100]], 18, sleeve);
 
   const top = new Path2D();
   const w = side ? 24 : 35;
@@ -110,7 +112,7 @@ export function drawPlayer(ctx: CanvasRenderingContext2D, pose: Pose) {
   top.quadraticCurveTo(0, -78, -w - 4, -88);
   top.lineTo(-w - 3, -148);
   top.quadraticCurveTo(-w - 3, -164, -w + 6, -170);
-  shape(ctx, top, "#f8f6f4");
+  shape(ctx, top, shirt);
   hatch(ctx, top, view === "back" ? { x: -40, y: -176, w: 30, h: 96 } : { x: w - 16, y: -176, w: 26, h: 96 }, 7, 2.2);
 
   // Strap and camera.
@@ -133,13 +135,13 @@ export function drawPlayer(ctx: CanvasRenderingContext2D, pose: Pose) {
   if (view === "front") camera(ctx, 0, -116, 48);
   if (side) camera(ctx, 28, -116, 30);
 
-  if (side) limb(ctx, [[-2, -152], [swing * 22 - 3, -126], [swing * 34 + 4, -100]], 18, "#f8f6f4");
+  if (side) limb(ctx, [[-2, -152], [swing * 22 - 3, -126], [swing * 34 + 4, -100]], 18, shirt);
   else {
     for (const s of [-1, 1]) {
       const wave = s > 0 ? (pose.wave ?? 0) : 0;
       const sway = Math.sin(time * 9) * 7 * wave;
       const hand: Point = [s * 50 + wave * 22 + sway, -100 + s * swing * 9 - wave * 92];
-      limb(ctx, [[s * 34, -154], [s * (46 + wave * 14), -126 - wave * 6], hand], 18, "#f8f6f4");
+      limb(ctx, [[s * 34, -154], [s * (46 + wave * 14), -126 - wave * 6], hand], 18, shirt);
     }
   }
 

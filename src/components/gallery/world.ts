@@ -1,13 +1,13 @@
 import * as THREE from "three";
-import { LineMaterial } from "three/addons/lines/LineMaterial.js";
 import { LineSegments2 } from "three/addons/lines/LineSegments2.js";
-import { LineSegmentsGeometry } from "three/addons/lines/LineSegmentsGeometry.js";
-import type { Photo } from "@/data/gallery";
-import { INK, hatch, disc, rounded, shape } from "../projects/pen";
+import type { Photo, Tone } from "@/data/gallery";
+import { raw } from "./bucket";
+import { buildRoom, placeholder, type Picture, type Room } from "./build";
 import { download } from "./downloads";
+import { BUCKETS, LOOKS } from "./look";
 import { drawPlayer, type View } from "./player";
-import { BENCHES, EXIT, EYE_LEVEL, HALF_X, HALF_Z, HEIGHT, HOLES, PARTITIONS, PLINTH, SOLID, SPOTS, START, clear, collide, type Block, type Spot } from "./room";
-import { floorFragment, holeFragment, roomVertex, thingFragment, wallFragment } from "./shaders";
+import { EYE_LEVEL, STEP_BACK, clear, collide, plan, split, type Plan, type Point } from "./room";
+import { screenVertex, washFragment } from "./shaders";
 
 const REST_AFTER = 20;
 const RADIUS = 0.34;
@@ -16,191 +16,200 @@ const RUN = 5.2;
 /** Character canvas units to metres. */
 const UNIT = 0.0057;
 const CARD = { w: 300, h: 420, feet: 398 };
+/** How near the bucket is within reach. */
+const ARM = 2.1;
+/** Seconds the paint takes to cover the screen, and to run off it. */
+const SPLASH = 0.85;
+const RUNOFF = 1.5;
 
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 const damp = (rate: number, dt: number) => 1 - Math.exp(-rate * dt);
 
 export interface Options {
   canvas: HTMLCanvasElement;
-  photos: Photo[];
+  /** Null hangs a blank frame. A collection without anything has no rooms. */
+  photos: Record<Tone, (Photo | null)[]>;
   /** Pixels at the bottom of the canvas that the caption covers. */
   covered(): number;
   still: boolean;
   signal: AbortSignal;
-  /** The picture within reach, or null. */
-  near(index: number | null): void;
+  /** The picture within reach, the bucket, or null. Pictures are counted through all rooms, colour last. */
+  near(what: number | "bucket" | null): void;
   /** The picture being looked at up close, or null. */
   look(index: number | null): void;
+  /** The visitor is now among these photos. */
+  among(tone: Tone): void;
   moved(): void;
   leave(): void;
   fail(): void;
-  /** The room is drawn and every photo hangs in it. */
+  /** The first room is drawn and every photo hangs in it. */
   loaded(): void;
+  /** The photos of all other rooms have arrived too. */
+  complete(): void;
 }
 
 export interface World {
   /** The visitor can see the room from now on. */
   open(): void;
+  /** Something else covers the room, so keys and time do nothing in it. */
+  pause(on: boolean): void;
   /** Joystick, each axis from -1 to 1, y pointing down. */
   stick(x: number, y: number): void;
   look(index: number | null): void;
   step(by: number): void;
+  /** Through the bucket, to the other collection. */
+  dip(): void;
 }
 
-/** What hangs in a frame until there is a photo for it. */
-function blank(index: number, font: string) {
-  const wide = index % 3 !== 1;
-  const canvas = document.createElement("canvas");
-  canvas.width = wide ? 900 : 600;
-  canvas.height = wide ? 600 : 780;
-  const ctx = canvas.getContext("2d")!;
-  const { width: w, height: h } = canvas;
-  ctx.fillStyle = "#e9e6e3";
-  ctx.fillRect(0, 0, w, h);
-  const ground = h * 0.7;
-  shape(ctx, disc(w * 0.72, h * 0.27, h * 0.09), "#f8f6f4", 5);
-  const hill = new Path2D(`M0 ${ground} L${w * 0.24} ${h * 0.32} L${w * 0.42} ${h * 0.56} L${w * 0.58} ${h * 0.4} L${w} ${ground} Z`);
-  shape(ctx, hill, "#f8f6f4", 5);
-  hatch(ctx, hill, { x: w * 0.24, y: h * 0.32, w: w * 0.24, h: h * 0.4 }, 16, 4);
-  shape(ctx, rounded(-10, ground, w + 20, h, 0), "#f8f6f4", 5);
-  ctx.fillStyle = INK;
-  ctx.font = `650 ${h * 0.062}px ${font}`;
-  ctx.textAlign = "center";
-  ctx.fillText("Photo coming soon", w / 2, h * 0.87);
-  return canvas;
+/** One room of a collection. It is built when somebody is about to walk in. */
+interface Place {
+  tone: Tone;
+  plan: Plan;
+  photos: (Photo | null)[];
+  first: number;
+  signs?: [string, string];
+  /** The rooms its two holes lead to. A single room leads to itself. */
+  ways: [number, number];
+  room?: Room;
+}
+
+/** Splits both collections into rooms. */
+function layOut(all: Options["photos"]) {
+  const places: Place[] = [];
+  let first = 0;
+  for (const tone of ["bw", "color"] as const) {
+    if (!all[tone].length) continue;
+    const sizes = split(all[tone].length);
+    const start = places.length;
+    const rooms = sizes.length;
+    let taken = 0;
+    sizes.forEach((size, i) => {
+      const [before, after] = [(i + rooms - 1) % rooms, (i + 1) % rooms];
+      places.push({
+        tone,
+        plan: plan(size),
+        photos: all[tone].slice(taken, taken + size),
+        first: first + taken,
+        signs: rooms > 1 ? [`Room ${before + 1}`, `Room ${after + 1}`] : undefined,
+        ways: [start + before, start + after],
+      });
+      taken += size;
+    });
+    first += taken;
+  }
+  return places;
 }
 
 export function startWorld(options: Options): World {
-  const { canvas, photos, still, signal } = options;
+  const { canvas, still, signal } = options;
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
-  renderer.setClearColor(0x060506);
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 60);
-  const font = getComputedStyle(canvas).fontFamily;
-  const half = new THREE.Vector2(HALF_X, HALF_Z);
+  const style = getComputedStyle(canvas);
+  const fonts = { text: style.fontFamily, display: style.getPropertyValue("--font-display") || style.fontFamily };
   const clock = { value: 0 };
-  const shadow = { value: new THREE.Vector3(START.x, START.z, 1) };
 
-  // ---- Materials
-  const surface = (fragmentShader: string, uniforms: Record<string, THREE.IUniform>, defines = {}) =>
-    new THREE.ShaderMaterial({ vertexShader: roomVertex, fragmentShader, uniforms, defines, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
-  const wallMaterial = surface(wallFragment, { uTime: clock, uTop: { value: HEIGHT }, uDrips: { value: 1 }, uHalf: { value: half } });
-  const partitionMaterial = surface(wallFragment, { uTime: clock, uTop: { value: HEIGHT - 1 }, uDrips: { value: 0 }, uHalf: { value: half } });
-  const floorMaterial = surface(
-    floorFragment,
-    { uHalf: { value: half }, uPlayer: shadow, uBlocks: { value: SOLID.map((b) => new THREE.Vector4(b.x, b.z, b.w, b.d)) } },
-    { BLOCKS: SOLID.length },
-  );
-  const thing = (tone: number) => surface(thingFragment, { uTone: { value: tone } });
-  const white = thing(1);
-  const grey = thing(0.78);
-  const black = thing(0.04);
-  const line = new LineMaterial({ color: 0x060506, linewidth: 2.2 });
+  // ---- Rooms
+  const places = layOut(options.photos);
+  let here = places[0];
+  /** The room just left keeps its photos too, for whoever turns round. */
+  let before = here;
+  const { start } = here.plan;
+  const shadow = { value: new THREE.Vector3(start.x, start.z, 1) };
+  /** Where each collection was left through the bucket. */
+  const left: Partial<Record<Tone, Place>> = {};
+  for (const place of places) left[place.tone] ??= place;
+  const across = () => left[here.tone === "bw" ? "color" : "bw"];
 
-  const outline = (geometry: THREE.BufferGeometry, parent: THREE.Object3D, sharp = 20) => {
-    const edges = new THREE.EdgesGeometry(geometry, sharp);
-    parent.add(new LineSegments2(new LineSegmentsGeometry().fromEdgesGeometry(edges), line));
-    edges.dispose();
-  };
-  /** Geometry sits at its real place in the room, so the pen strokes line up everywhere. */
-  const block = (b: Block, material: THREE.Material, base = 0) => {
-    const geometry = new THREE.BoxGeometry(b.w * 2, b.h, b.d * 2).translate(b.x, base + b.h / 2, b.z);
-    const mesh = new THREE.Mesh(geometry, material);
-    scene.add(mesh);
-    outline(geometry, mesh);
-    return mesh;
+  const build = (place: Place) => {
+    if (place.room) return place.room;
+    place.room = buildRoom({ ...place, bucket: !!left.bw && !!left.color, still, clock, shadow, fonts });
+    place.room.group.visible = false;
+    scene.add(place.room.group);
+    return place.room;
   };
 
-  // ---- Room
-  const wall = (length: number, turn: number, x: number, z: number) => {
-    const geometry = new THREE.PlaneGeometry(length, HEIGHT).translate(0, HEIGHT / 2, 0).rotateY(turn).translate(x, 0, z);
-    const mesh = new THREE.Mesh(geometry, wallMaterial);
-    scene.add(mesh);
-    outline(geometry, mesh);
+  /** Photos ready to be hung. One goes up per frame, so walking stays smooth. */
+  const waiting: (() => void)[] = [];
+  const hang = ({ paper }: Picture, image: HTMLImageElement | HTMLCanvasElement) => {
+    const texture = new THREE.Texture(image);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.anisotropy = 8;
+    texture.needsUpdate = true;
+    // Sent to the graphics card now, so nothing stutters when you first walk past it.
+    renderer.initTexture(texture);
+    paper.map = texture;
+    paper.color.set(0xffffff);
+    paper.needsUpdate = true;
   };
-  wall(HALF_X * 2, 0, 0, -HALF_Z);
-  wall(HALF_X * 2, Math.PI, 0, HALF_Z);
-  wall(HALF_Z * 2, -Math.PI / 2, HALF_X, 0);
-  wall(HALF_Z * 2, Math.PI / 2, -HALF_X, 0);
-  scene.add(new THREE.Mesh(new THREE.PlaneGeometry(HALF_X * 2, HALF_Z * 2).rotateX(-Math.PI / 2), floorMaterial));
-  for (const b of PARTITIONS) block(b, partitionMaterial);
-  for (const b of BENCHES) {
-    block({ ...b, h: 0.13 }, white, b.h - 0.13);
-    const across = b.w > b.d;
-    for (const s of [-1, 1]) {
-      const leg = across ? { x: b.x + s * (b.w - 0.16), z: b.z, w: 0.05, d: b.d - 0.06 } : { x: b.x, z: b.z + s * (b.d - 0.16), w: b.w - 0.06, d: 0.05 };
-      block({ ...leg, h: b.h - 0.13 }, grey);
+  /** Gets a room ready for somebody who arrives at `at`, the nearest pictures first. */
+  const prepare = (place: Place, at: Point) => {
+    const far = ({ spot }: Picture) => Math.hypot(spot.x - at.x, spot.z - at.z);
+    const pictures = [...build(place).pictures].sort((a, b) => far(a) - far(b));
+    return Promise.all(
+      pictures.map((picture) => {
+        const { photo, index } = picture;
+        const mine = (picture.hung ??= Promise.resolve(photo && download(photo.src).image).then(
+          (image) =>
+            new Promise<void>((done) => {
+              waiting.push(() => {
+                // Taken down again before it was up.
+                if (picture.hung === mine) hang(picture, image ?? placeholder(index - place.first, place.tone, fonts.text));
+                done();
+              });
+              wake();
+            }),
+          (error) => {
+            console.error(error);
+            picture.hung = undefined;
+          },
+        ));
+        return mine;
+      }),
+    );
+  };
+  const enter = (place: Place) => {
+    if (place !== here) {
+      before = here;
+      here.room!.group.visible = false;
     }
-  }
-  block(PLINTH, white);
-
-  // The mouse pointer as a sculpture.
-  const arrow = new THREE.Shape();
-  [[0, 0], [0, -34], [8, -26.6], [13.4, -39.2], [19, -36.8], [13.6, -24.6], [24.6, -24]].forEach(([x, y], i) => (i ? arrow.lineTo(x, y) : arrow.moveTo(x, y)));
-  const arrowGeometry = new THREE.ExtrudeGeometry(arrow, { depth: 7, bevelEnabled: false }).center().scale(0.027, 0.027, 0.027);
-  const pointer = new THREE.Mesh(arrowGeometry, white);
-  pointer.rotation.z = 0.18;
-  outline(arrowGeometry, pointer);
-  scene.add(pointer);
-
-  // ---- Pictures
-  const count = photos.length ? Math.min(photos.length, SPOTS.length) : SPOTS.length;
-  const pictures: { spot: Spot; w: number; h: number; mesh: THREE.Mesh }[] = [];
-  const arriving: Promise<void>[] = [];
-  for (let i = 0; i < count; i++) {
-    const spot = SPOTS[i];
-    const photo = photos[i];
-    const drawing = photo ? null : blank(i, font);
-    const { width, height } = photo ?? drawing!;
-    const ratio = width / height;
-    const paper = new THREE.MeshBasicMaterial({ color: 0xe9e6e3 });
-    const hang = (image: HTMLImageElement | HTMLCanvasElement) => {
-      const texture = new THREE.Texture(image);
-      texture.colorSpace = THREE.SRGBColorSpace;
-      texture.anisotropy = 8;
-      texture.needsUpdate = true;
-      // Sent to the graphics card now, so nothing stutters when you first walk past it.
-      renderer.initTexture(texture);
-      paper.map = texture;
-      paper.color.set(0xffffff);
-      paper.needsUpdate = true;
-      wake();
-    };
-    if (drawing) hang(drawing);
-    else arriving.push(download(photo.src).image.then((image) => !signal.aborted && hang(image), console.error).then(() => {}));
-    const w = Math.min(spot.w, spot.h * ratio);
-    const h = w / ratio;
-    const group = new THREE.Group();
-    const frame = new THREE.BoxGeometry(w + 0.34, h + 0.34, 0.07).translate(0, 0, 0.035);
-    group.add(new THREE.Mesh(frame, black));
-    outline(frame, group);
-    const mat = new THREE.Mesh(new THREE.PlaneGeometry(w + 0.22, h + 0.22), new THREE.MeshBasicMaterial({ color: 0xf8f6f4 }));
-    mat.position.z = 0.073;
-    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), paper);
-    mesh.position.z = 0.078;
-    mesh.userData.index = i;
-    group.add(mat, mesh);
-    group.position.set(spot.x, EYE_LEVEL, spot.z);
-    group.rotation.y = spot.turn;
-    scene.add(group);
-    pictures.push({ spot, w, h, mesh });
-  }
-
-  // ---- Ink holes
-  const hole = (size: number, seed: number) => {
-    const material = new THREE.ShaderMaterial({ vertexShader: roomVertex, fragmentShader: holeFragment, transparent: true, uniforms: { uTime: clock, uSeed: { value: seed } } });
-    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(size, size), material);
-    scene.add(mesh);
-    return mesh;
+    here = place;
+    left[place.tone] = place;
+    build(place).group.visible = true;
+    renderer.setClearColor(LOOKS[place.tone].ink);
+    options.among(place.tone);
+    // Many rooms full of photos are too much for a phone's memory.
+    for (const other of places) {
+      if (other === here || other === before) continue;
+      for (const picture of other.room?.pictures ?? []) {
+        picture.hung = undefined;
+        if (!picture.paper.map) continue;
+        picture.paper.map.dispose();
+        picture.paper.map = null;
+        picture.paper.color.set(LOOKS[other.tone].empty);
+        picture.paper.needsUpdate = true;
+      }
+    }
   };
-  HOLES.forEach((h, i) => {
-    const mesh = hole(1.9, i * 5);
-    mesh.rotation.x = -Math.PI / 2;
-    mesh.position.set(h.x, 0.012, h.z);
+  const pictureAt = (index: number) => {
+    const place = places.findLast(({ first }) => first <= index)!;
+    return { place, picture: build(place).pictures[index - place.first] };
+  };
+
+  // ---- The splash of paint between the two collections
+  const splash = new THREE.ShaderMaterial({
+    vertexShader: screenVertex,
+    fragmentShader: washFragment,
+    transparent: true,
+    depthTest: false,
+    depthWrite: false,
+    uniforms: { uTime: clock, uCover: { value: 0 }, uDrain: { value: 0 }, uAspect: { value: 1 }, uFrom: { value: new THREE.Vector2() }, uPaint: { value: BUCKETS.bw.map(raw) } },
   });
-  const exit = hole(2.9, 3);
-  exit.rotation.y = Math.PI;
-  exit.position.set(EXIT.x, 1.28, EXIT.z - 0.02);
+  const wash = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), splash);
+  wash.frustumCulled = false;
+  wash.renderOrder = 10;
+  wash.visible = false;
+  scene.add(wash);
 
   // ---- Visitor
   const card = document.createElement("canvas");
@@ -218,7 +227,7 @@ export function startWorld(options: Options): World {
   visitor.renderOrder = 2;
   scene.add(visitor);
 
-  const at = { x: START.x, z: START.z };
+  const at = { ...start };
   const speed = { x: 0, z: 0 };
   let heading = Math.PI;
   let step = 0;
@@ -233,13 +242,13 @@ export function startWorld(options: Options): World {
     // Redrawn twelve times a second, like animation on paper.
     const frame = Math.floor(time * 12);
     const blink = time % 3.7 > 3.55;
-    const key = `${view}${frame}${blink}`;
+    const key = `${view}${frame}${blink}${here.tone}`;
     if (key === drawn) return;
     drawn = key;
     pen.setTransform(1, 0, 0, 1, 0, 0);
     pen.clearRect(0, 0, card.width, card.height);
     pen.setTransform(SHARP, 0, 0, SHARP, (CARD.w / 2) * SHARP, CARD.feet * SHARP);
-    drawPlayer(pen, { view, step, stride, blink, time: frame / 12, wave: Math.max(0, Math.min(1, (greeted - time) * 3)) });
+    drawPlayer(pen, { view, step, stride, blink, dress: LOOKS[here.tone].visitor, time: frame / 12, wave: Math.max(0, Math.min(1, (greeted - time) * 3)) });
     skin.needsUpdate = true;
   };
 
@@ -254,35 +263,94 @@ export function startWorld(options: Options): World {
   let pitch = 0.17;
   let steered = -10;
   let looking = -1;
-  let near = -1;
+  let near: number | "bucket" | null = null;
   let hasMoved = false;
   let inHole = false;
-  let warp: { t: number; to: { x: number; z: number } | null; done: boolean } | null = null;
+  let paused = false;
+  /** Through a hole: to a point in another room, or out of the gallery. */
+  let warp: { t: number; to: Place | null; out: Point; done: boolean } | null = null;
+  /** Through the bucket. */
+  let dive: { t: number; to: Place; at: Point; done: boolean } | null = null;
+
+  const reach = (what: typeof near) => {
+    if (what === near) return;
+    near = what;
+    options.near(near);
+  };
+
+  /** Puts the camera where it belongs without a flight there. */
+  const cut = () => {
+    place();
+    eye.copy(wantEye);
+    aim.copy(wantAim);
+  };
 
   const setLook = (index: number | null) => {
-    const next = index === null ? -1 : (index + count) % count;
-    if (next === looking || warp) return;
-    if (next < 0) yaw = pictures[looking].spot.turn;
+    const next = index ?? -1;
+    if (next === looking || warp || dive) return;
+    if (next < 0) yaw = pictureAt(looking).picture.spot.turn;
     looking = next;
     if (looking >= 0) {
+      const { place: there, picture } = pictureAt(looking);
+      const { spot } = picture;
+      const nx = Math.sin(spot.turn);
+      const nz = Math.cos(spot.turn);
       // Stand in front of it, ready for stepping back.
-      const { spot } = pictures[looking];
-      at.x = spot.x + Math.sin(spot.turn) * 1.9;
-      at.z = spot.z + Math.cos(spot.turn) * 1.9;
-      collide(at, RADIUS);
+      at.x = spot.x + nx * STEP_BACK;
+      at.z = spot.z + nz * STEP_BACK;
+      collide(there.plan, at, RADIUS);
       heading = spot.turn;
       speed.x = speed.z = 0;
+      if (there !== here) {
+        // The next picture hangs in another room: start a step away from it instead of flying through walls.
+        enter(there);
+        prepare(there, at);
+        cut();
+        eye.x += nx * 0.8;
+        eye.z += nz * 0.8;
+      }
     }
     options.look(looking < 0 ? null : looking);
     wake();
   };
 
+  /** Walks the pictures of this collection in a circle. */
+  const stepOn = (by: number) => {
+    const first = places.find(({ tone }) => tone === here.tone)!.first;
+    const count = options.photos[here.tone].length;
+    setLook(first + ((Math.max(looking, first) - first + by + count) % count));
+  };
+
+  const dip = () => {
+    const to = across();
+    if (!to || warp || dive || looking >= 0) return;
+    // You come out as far from the other bucket as you were from this one, so it stays where it is on the screen.
+    const { plinth } = here.plan;
+    const away = { x: at.x - plinth.x, z: at.z - plinth.z };
+    const close = Math.hypot(away.x, away.z) < ARM + 0.3;
+    if (!close) {
+      away.x = 0;
+      away.z = 1.7;
+    }
+    const out = { x: to.plan.plinth.x + away.x, z: to.plan.plinth.z + away.z };
+    collide(to.plan, out, RADIUS);
+    dive = { t: 0, to, at: out, done: false };
+    const from = new THREE.Vector3(plinth.x, plinth.h + 0.7, plinth.z).project(camera);
+    const { uFrom, uPaint } = splash.uniforms;
+    uFrom.value.set(from.z < 1 ? THREE.MathUtils.clamp(from.x, -1, 1) * camera.aspect : 0, from.z < 1 ? THREE.MathUtils.clamp(from.y, -1, 1) : 0);
+    uPaint.value = BUCKETS[here.tone].map(raw);
+    prepare(to, out);
+    reach(null);
+    if (!close) heading = yaw = 0;
+    wake();
+  };
+
   const onKey = (event: KeyboardEvent) => {
-    if (event.ctrlKey || event.metaKey || event.altKey || greeted === Infinity) return;
+    if (event.ctrlKey || event.metaKey || event.altKey || greeted === Infinity || paused) return;
     if (looking >= 0) {
       if (event.code === "ArrowRight" || event.code === "ArrowLeft") {
         event.preventDefault();
-        setLook(looking + (event.code === "ArrowRight" ? 1 : -1));
+        stepOn(event.code === "ArrowRight" ? 1 : -1);
         return;
       }
       if (event.code === "Escape" || event.code === "KeyE" || keys[event.code]) {
@@ -295,7 +363,10 @@ export function startWorld(options: Options): World {
       if (keys[event.code]) event.preventDefault();
       held.add(event.code);
       wake();
-    } else if (event.code === "KeyE" && near >= 0) setLook(near);
+    } else if (event.code === "KeyE" && !event.repeat && near !== null) {
+      if (near === "bucket") dip();
+      else setLook(near);
+    }
   };
   const onKeyUp = (event: KeyboardEvent) => held.delete(event.code);
   const letGo = () => held.clear();
@@ -329,8 +400,9 @@ export function startWorld(options: Options): World {
     if (!tap || looking >= 0) return;
     const box = canvas.getBoundingClientRect();
     ray.setFromCamera(new THREE.Vector2(((event.clientX - box.left) / box.width) * 2 - 1, 1 - ((event.clientY - box.top) / box.height) * 2), camera);
-    const [hit] = ray.intersectObjects(scene.children, true).filter((h) => h.object !== visitor && !(h.object instanceof LineSegments2));
+    const [hit] = ray.intersectObject(here.room!.group, true).filter((h) => !(h.object instanceof LineSegments2));
     if (hit?.object.userData.index !== undefined) setLook(hit.object.userData.index);
+    else for (let o = hit?.object; o; o = o.parent!) if (o === here.room!.floater.object) dip();
   };
 
   // ---- Camera
@@ -341,7 +413,7 @@ export function startWorld(options: Options): World {
   const place = () => {
     const tall = camera.aspect < 0.8;
     if (looking >= 0) {
-      const { spot, w, h } = pictures[looking];
+      const { spot, w, h } = pictureAt(looking).picture;
       const spread = Math.tan((camera.fov * Math.PI) / 360);
       // The picture gets the height between the buttons and the caption, however long its story is.
       const above = (tall ? 54 : 24) / canvas.clientHeight;
@@ -350,7 +422,7 @@ export function startWorld(options: Options): World {
       const nx = Math.sin(spot.turn);
       const nz = Math.cos(spot.turn);
       const from = { x: spot.x + nx * 0.4, z: spot.z + nz * 0.4 };
-      const t = clear(from.x, from.z, spot.x + nx * far, spot.z + nz * far, 0.12);
+      const t = clear(here.plan, from.x, from.z, spot.x + nx * far, spot.z + nz * far, 0.12);
       const d = 0.4 + (far - 0.4) * t;
       // Lifted a little in the view, so the caption has room below.
       const drop = d * spread * Math.max(0.14, below - above);
@@ -363,7 +435,7 @@ export function startWorld(options: Options): World {
     const reach = Math.cos(pitch) * long;
     const ex = at.x + Math.sin(yaw) * reach;
     const ez = at.z + Math.cos(yaw) * reach;
-    const t = Math.max(0.24, clear(at.x, at.z, ex, ez));
+    const t = Math.max(0.24, clear(here.plan, at.x, at.z, ex, ez));
     wantEye.set(at.x + (ex - at.x) * t, Math.max(0.35, height + Math.sin(pitch) * long * t + 0.12), at.z + (ez - at.z) * t);
     wantAim.set(at.x, height, at.z);
   };
@@ -382,7 +454,7 @@ export function startWorld(options: Options): World {
       ix /= push;
       iy /= push;
     }
-    const free = !warp && looking < 0;
+    const free = !warp && !dive && looking < 0;
     const pace = held.has("ShiftLeft") || held.has("ShiftRight") ? RUN : WALK;
     const sin = Math.sin(yaw);
     const cos = Math.cos(yaw);
@@ -393,7 +465,7 @@ export function startWorld(options: Options): World {
     if (free) {
       at.x += speed.x * dt;
       at.z += speed.z * dt;
-      collide(at, RADIUS);
+      collide(here.plan, at, RADIUS);
     }
     const going = Math.hypot(speed.x, speed.z);
     if (free && push > 0.1) {
@@ -416,52 +488,73 @@ export function startWorld(options: Options): World {
     const wantFlip = view === "side" && facing > 0 ? -1 : 1;
     flip += (wantFlip - flip) * damp(16, dt);
 
-    // Pictures within reach.
-    let found = -1;
+    // What is within reach.
+    let found: typeof near = null;
     let best = 3.3;
-    pictures.forEach(({ spot, w }, i) => {
+    for (const { spot, w, index } of here.room!.pictures) {
       const dx = at.x - spot.x;
       const dz = at.z - spot.z;
       const ahead = dx * Math.sin(spot.turn) + dz * Math.cos(spot.turn);
       const aside = Math.abs(dx * Math.cos(spot.turn) - dz * Math.sin(spot.turn));
       if (ahead > 0.1 && ahead < best && aside < w / 2 + 0.6) {
         best = ahead;
-        found = i;
+        found = index;
       }
-    });
-    if (found !== near) {
-      near = found;
-      options.near(near < 0 ? null : near);
     }
+    const { plinth, holes, exit } = here.plan;
+    if (across() && Math.hypot(at.x - plinth.x, at.z - plinth.z) < Math.min(ARM, best)) found = "bucket";
+    if (!dive) reach(found);
 
     // Holes.
-    const over = HOLES.findIndex((h) => Math.hypot(at.x - h.x, at.z - h.z) < 0.55);
+    const over = holes.findIndex((h) => Math.hypot(at.x - h.x, at.z - h.z) < 0.55);
     if (over < 0) inHole = false;
     if (free && over >= 0 && !inHole) {
       inHole = true;
-      warp = { t: 0, to: HOLES[1 - over], done: false };
+      const to = places[here.ways[over]];
+      const out = to.plan.holes[1 - over];
+      warp = { t: 0, to, out, done: false };
+      prepare(to, out);
     }
     // Only when walking straight at it, so nobody leaves by accident.
-    if (free && push > 0.1 && at.z > EXIT.z - 0.62 && Math.abs(at.x - EXIT.x) < 0.8 && Math.abs(wrap(heading - Math.PI)) < 0.7) warp = { t: 0, to: null, done: false };
+    if (free && push > 0.1 && at.z > exit.z - 0.62 && Math.abs(at.x - exit.x) < 0.8 && Math.abs(wrap(heading - Math.PI)) < 0.7) warp = { t: 0, to: null, out: exit, done: false };
     let size = 1;
     if (warp) {
       warp.t += dt / (still ? 0.02 : 0.32);
       if (warp.t >= 1 && !warp.done) {
         warp.done = true;
         if (warp.to) {
-          at.x = warp.to.x;
-          at.z = warp.to.z;
+          enter(warp.to);
+          at.x = warp.out.x;
+          at.z = warp.out.z;
           // Face the middle of the room on the way out.
           heading = Math.atan2(at.x, at.z);
           yaw = heading;
-          place();
-          eye.copy(wantEye);
-          aim.copy(wantAim);
+          cut();
         } else options.leave();
       }
       size = warp.done ? (warp.to ? Math.min(1, warp.t - 1) : 0) : 1 - warp.t;
       if (warp.done && warp.to && warp.t >= 2) warp = null;
     } else if (!still) size = Math.min(1, Math.max(0, (time - 0.35) * 3.2));
+
+    if (dive) {
+      // The paint stays until every photo that is here already hangs behind it.
+      if (!dive.done || !waiting.length) dive.t += dt / (still ? 0.02 : dive.done ? RUNOFF : SPLASH);
+      if (dive.t >= 1 && !dive.done) {
+        dive.done = true;
+        dive.t = 1;
+        enter(dive.to);
+        at.x = dive.at.x;
+        at.z = dive.at.z;
+        cut();
+      }
+    }
+    const { uCover, uDrain, uAspect } = splash.uniforms;
+    const cover = dive && !dive.done ? dive.t : 0;
+    wash.visible = !!dive && !still;
+    uCover.value = dive?.done ? 1 : cover * cover * (1.6 - 0.6 * cover);
+    uDrain.value = dive?.done ? Math.pow(dive.t - 1, 1.5) : 0;
+    uAspect.value = camera.aspect;
+    if (dive?.done && dive.t >= 2) dive = null;
 
     place();
     const k = still ? 1 : damp(looking >= 0 || time - lookedAt < 0.9 ? 5.5 : 13, dt);
@@ -477,8 +570,11 @@ export function startWorld(options: Options): World {
     const squash = size < 1 ? 1 + Math.sin(size * Math.PI) * 0.25 : 1;
     visitor.scale.set(flip * size, size * squash, 1);
     shadow.value.set(at.x, at.z, looking < 0 ? size : 0);
-    pointer.position.set(PLINTH.x, PLINTH.h + 0.78 + (still ? 0 : Math.sin(time * 1.4) * 0.05), PLINTH.z);
-    if (!still) pointer.rotation.y = time * 0.5;
+    const { floater } = here.room!;
+    floater.move(time, eye, Math.min(1, cover * 2));
+    // It ducks out of the way when the camera backs into it.
+    const room = THREE.MathUtils.smoothstep(Math.hypot(eye.x - plinth.x, eye.z - plinth.z), 0.8, 1.9);
+    floater.object.scale.setScalar(Math.max(0.001, room));
     sketch(time);
   };
 
@@ -492,9 +588,10 @@ export function startWorld(options: Options): World {
     const dt = Math.min(last ? (now - last) / 1000 : 1 / 60, 1 / 25);
     last = now;
     clock.value += dt;
+    if (!dive || dive.done) waiting.shift()?.();
     update(dt);
     renderer.render(scene, camera);
-    if ((now - lastInput) / 1000 < REST_AFTER) request = requestAnimationFrame(frame);
+    if (waiting.length || (!paused && (now - lastInput) / 1000 < REST_AFTER)) request = requestAnimationFrame(frame);
     else last = 0;
   };
   function wake() {
@@ -512,10 +609,9 @@ export function startWorld(options: Options): World {
     camera.updateProjectionMatrix();
     wake();
   };
+  enter(here);
   resize();
-  place();
-  eye.copy(wantEye);
-  aim.copy(wantAim);
+  cut();
   const resizer = new ResizeObserver(resize);
   resizer.observe(canvas);
 
@@ -543,7 +639,31 @@ export function startWorld(options: Options): World {
     renderer.dispose();
   });
 
-  Promise.all(arriving).then(() => !signal.aborted && options.loaded());
+  const rehearse = async (other: Place) => {
+    const { group } = build(other);
+    await Promise.all([group, wash].map((part) => renderer.compileAsync(part, camera, scene)));
+    if (signal.aborted || greeted !== Infinity || here === other) return;
+    // Drawn once while the loading glass still hides it. Only that finishes the work, and the first
+    // splash of paint runs as smoothly as the next.
+    group.visible = wash.visible = true;
+    splash.uniforms.uCover.value = 0.5;
+    renderer.render(scene, camera);
+    group.visible = wash.visible = false;
+    wake();
+  };
+  const other = across();
+  if (other) rehearse(other).catch(console.error);
+
+  prepare(here, at).then(async () => {
+    if (signal.aborted) return;
+    options.loaded();
+    // One room after the other, so a slow connection fills the nearest one first.
+    for (const { photos } of places) {
+      await Promise.all(photos.map((photo) => photo && !signal.aborted && download(photo.src).image.catch(console.error)));
+      if (signal.aborted) return;
+    }
+    options.complete();
+  });
 
   return {
     open() {
@@ -556,7 +676,13 @@ export function startWorld(options: Options): World {
       if (looking >= 0 && Math.hypot(x, y) > 0.4) setLook(null);
       wake();
     },
+    pause(on) {
+      paused = on;
+      letGo();
+      wake();
+    },
     look: setLook,
-    step: (by) => setLook((looking < 0 ? 0 : looking) + by),
+    step: stepOn,
+    dip,
   };
 }

@@ -2,7 +2,8 @@
   --glass: clamp(9.5rem, 40vmin, 15rem);
   position: fixed;
   inset: 0;
-  overflow: hidden;
+  /* Not hidden, which a link inside the list could still scroll. */
+  overflow: clip;
   background: var(--ink);
   color: var(--ink);
 }
@@ -83,11 +84,14 @@
   }
 }
 
-.top > *:hover,
-.closer:hover,
-.caption button:hover {
-  background: var(--ink);
-  color: var(--paper);
+/* On a touch screen the last button you tapped would stay dark. */
+@media (hover: hover) {
+  .top > *:hover,
+  .closer:hover,
+  .caption button:hover {
+    background: var(--ink);
+    color: var(--paper);
+  }
 }
 
 .gallery :is(a, button):focus-visible {
@@ -233,7 +237,21 @@
     right: 1.5rem;
     bottom: 4rem;
     left: auto;
+    /* Beside the joystick, on two lines if it has to. */
+    justify-content: center;
+    max-width: calc(100% - 11.75rem);
+    padding-block: 0.4rem 0.25rem;
+    border-radius: 1.6rem;
+    line-height: 1.15;
+    text-wrap: balance;
     transform: none;
+  }
+}
+
+@media (pointer: coarse) and (max-width: 22.5rem) {
+  .closer {
+    padding-inline: 0.75rem;
+    font-size: 1rem;
   }
 }
 
@@ -249,29 +267,51 @@
   background: var(--paper);
 }
 
-.list p {
+.list nav {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem 1.75rem;
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+
+.list section {
+  display: grid;
+  justify-items: center;
+  gap: 3rem;
+  width: 100%;
+  /* Clear of the buttons at the top. */
+  scroll-margin-top: 5.5rem;
+}
+
+.list h2 {
+  margin: 0 0 -1rem;
+  font-family: var(--font-display), sans-serif;
+  font-size: clamp(2.5rem, 6vw, 4.5rem);
+  font-weight: 400;
+  line-height: 0.9;
+  text-align: center;
+}
+
+.list section > p {
+  margin: 0;
   font-size: 1.25rem;
 }
 
+/* Sized before the photo is here, so nothing jumps while you scroll. */
 .list figure {
+  width: min(100%, var(--width) * 1px, 85svh * var(--width) / var(--height));
   margin: 0;
 }
 
 .list img {
-  width: auto;
-  max-width: 100%;
+  display: block;
+  width: 100%;
   height: auto;
-  max-height: 85svh;
-}
-
-.list figure {
-  width: fit-content;
 }
 
 .list figcaption {
-  /* As wide as the photo, however long the story is. */
-  width: 0;
-  min-width: 100%;
   padding-top: 0.6rem;
 }
 

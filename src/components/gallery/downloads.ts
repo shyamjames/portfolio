@@ -22,7 +22,7 @@ export function download(src: string): Download {
 /** How much of it is here, without starting anything. */
 export const arrived = (src: string) => downloads.get(src)?.share ?? 0;
 
-/** The room's code, and after it the photos, so a slow connection has a room to show first. */
+/** The gallery's code, and after it the photos of the first room, so a slow connection has a room to show first. */
 export async function getRoom(sources: string[]) {
   const room = await import("./world");
   for (const src of sources) download(src);
