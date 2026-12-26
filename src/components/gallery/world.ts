@@ -70,7 +70,6 @@ interface Place {
   plan: Plan;
   photos: (Photo | null)[];
   first: number;
-  signs?: [string, string];
   /** The rooms its two holes lead to. A single room leads to itself. */
   ways: [number, number];
   room?: Room;
@@ -93,7 +92,6 @@ function layOut(all: Options["photos"]) {
         plan: plan(size),
         photos: all[tone].slice(taken, taken + size),
         first: first + taken,
-        signs: rooms > 1 ? [`Room ${before + 1}`, `Room ${after + 1}`] : undefined,
         ways: [start + before, start + after],
       });
       taken += size;
@@ -108,8 +106,7 @@ export function startWorld(options: Options): World {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 60);
-  const style = getComputedStyle(canvas);
-  const fonts = { text: style.fontFamily, display: style.getPropertyValue("--font-display") || style.fontFamily };
+  const font = getComputedStyle(canvas).fontFamily;
   const clock = { value: 0 };
 
   // ---- Rooms
@@ -126,7 +123,7 @@ export function startWorld(options: Options): World {
 
   const build = (place: Place) => {
     if (place.room) return place.room;
-    place.room = buildRoom({ ...place, bucket: !!left.bw && !!left.color, still, clock, shadow, fonts });
+    place.room = buildRoom({ ...place, bucket: !!left.bw && !!left.color, still, clock, shadow });
     place.room.group.visible = false;
     scene.add(place.room.group);
     return place.room;
@@ -157,7 +154,7 @@ export function startWorld(options: Options): World {
             new Promise<void>((done) => {
               waiting.push(() => {
                 // Taken down again before it was up.
-                if (picture.hung === mine) hang(picture, image ?? placeholder(index - place.first, place.tone, fonts.text));
+                if (picture.hung === mine) hang(picture, image ?? placeholder(index - place.first, place.tone, font));
                 done();
               });
               wake();

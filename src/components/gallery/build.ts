@@ -36,14 +36,11 @@ export interface Order {
   photos: (Photo | null)[];
   /** Number of the first picture. */
   first: number;
-  /** Painted on the floor by the holes, when they lead to other rooms. */
-  signs?: [string, string];
   /** Whether there is another collection for the bucket to lead to. */
   bucket: boolean;
   still: boolean;
   clock: THREE.IUniform<number>;
   shadow: THREE.IUniform<THREE.Vector3>;
-  fonts: { text: string; display: string };
 }
 
 /**
@@ -108,7 +105,7 @@ export function placeholder(index: number, tone: Tone, font: string) {
 }
 const isWide = (index: number) => index % 3 !== 1;
 
-export function buildRoom({ tone, plan, photos, first, signs, bucket, still, clock, shadow, fonts }: Order): Room {
+export function buildRoom({ tone, plan, photos, first, bucket, still, clock, shadow }: Order): Room {
   const look: Look = LOOKS[tone];
   const { half, partitions, benches, plinth, solid, spots, holes, exit } = plan;
   const group = new THREE.Group();
@@ -213,30 +210,10 @@ export function buildRoom({ tone, plan, photos, first, signs, bucket, still, clo
     const mesh = hole(1.9, i * 5);
     mesh.rotation.x = -Math.PI / 2;
     mesh.position.set(h.x, 0.012, h.z);
-    if (signs) group.add(sign(signs[i], look.ink, fonts.display, h.x, h.z + 1.3));
   });
   const way = hole(2.9, 3);
   way.rotation.y = Math.PI;
   way.position.set(exit.x, 1.28, exit.z - 0.02);
 
   return { group, pictures, floater };
-}
-
-/** Words painted on the floor, to be read on the way in. */
-function sign(words: string, ink: string, font: string, x: number, z: number) {
-  const canvas = document.createElement("canvas");
-  canvas.width = 1024;
-  canvas.height = 256;
-  const ctx = canvas.getContext("2d")!;
-  ctx.fillStyle = ink;
-  ctx.font = `184px ${font}`;
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.fillText(words, 512, 136);
-  const map = new THREE.CanvasTexture(canvas);
-  map.colorSpace = THREE.SRGBColorSpace;
-  map.anisotropy = 8;
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 0.6).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false }));
-  mesh.position.set(x, 0.01, z);
-  return mesh;
 }
